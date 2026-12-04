@@ -14,7 +14,7 @@ from urllib.parse import urljoin, urlparse, parse_qs
 # VERSIONE 10.3
 # ============================================================
 
-VERSIONE = "10.8"
+VERSIONE = "11.0-dev"
 
 BASE_DIR = Path(__file__).resolve().parent
 BANDI_FILE = BASE_DIR / "bandi.json"
@@ -1566,55 +1566,19 @@ def prepara_database(database):
     return risultato, eliminati
 
 
-def trova_esistente(
-    database,
-    nuovo,
-):
-
-    nuovo_id = nuovo.get("id")
-
-    nuovo_url = (
-        nuovo.get("url", "")
-        .rstrip("/")
-        .lower()
-    )
-
-    nuovo_nome = normalizza(
-        nuovo.get("nome", "")
-    )
-
+def trova_esistente(database, nuovo):
+    # Shared listing URLs and intervention codes are not unique identities.
     for bando in database:
-
-        if (
-            nuovo_id
-            and bando.get("id") == nuovo_id
-        ):
+        if nuovo.get("ente") != bando.get("ente"):
+            continue
+        if nuovo.get("id") and nuovo["id"] == bando.get("id"):
             return bando
-
-        url = (
-            bando.get("url", "")
-            .rstrip("/")
-            .lower()
-        )
-
-        if (
-            nuovo_url
-            and url
-            and nuovo_url == url
-        ):
+        if nuovo.get("idFonte") and str(nuovo["idFonte"]) == str(bando.get("idFonte")):
             return bando
-
-        nome = normalizza(
-            bando.get("nome", "")
-        )
-
-        if (
-            nuovo_nome
-            and nome
-            and nuovo_nome == nome
-        ):
-            return bando
-
+        nome = normalizza(nuovo.get("nome", ""))
+        if nome and nome == normalizza(bando.get("nome", "")):
+            if not (nuovo.get("idFonte") and bando.get("idFonte")):
+                return bando
     return None
 
 
@@ -1632,6 +1596,10 @@ def inserisci_o_aggiorna(
 
         database.append(nuovo)
         return "NUOVO"
+
+    if esistente.get("fonteAutomatica") is not True:
+        print(f"Record editoriale preservato: {esistente.get('nome')}")
+        return "INVARIATO"
 
     modificato = False
 
@@ -1691,44 +1659,9 @@ def inserisci_o_aggiorna(
 # DEDUPLICAZIONE GAL / REGIONE
 # ============================================================
 
-def probabile_duplicato(
-    database,
-    nuovo,
-):
-
-    nome_n = normalizza(
-        nuovo.get("nome", "")
-    )
-
-    # Codici SRG/SRD/SRH
-    codici = re.findall(
-        r"\b(sr[gdhe]\d{2})\b",
-        nome_n,
-    )
-
-    if not codici:
-        return None
-
-    for bando in database:
-
-        nome = normalizza(
-            bando.get("nome", "")
-        )
-
-        if any(
-            codice in nome
-            for codice in codici
-        ):
-
-            # Regione prevale come record principale
-            if (
-                bando.get("ente")
-                == "Regione Marche"
-            ):
-                return bando
-
+def probabile_duplicato(database, nuovo):
+    # Cross-source matches require explicit identity evidence; never merge by code alone.
     return None
-
 
 
 # ============================================================
@@ -1973,7 +1906,7 @@ def main():
 
     print("=" * 60)
     print(
-        "BandiAP - aggiornamento automatico V10.8"
+        "BandiAP - aggiornamento automatico V11 (sviluppo)"
     )
     print("=" * 60)
 
@@ -2162,7 +2095,7 @@ def main():
 
     print()
     print("=" * 60)
-    print("RIEPILOGO V10.8")
+    print("RIEPILOGO V11 (sviluppo)")
     print("=" * 60)
 
     print(
