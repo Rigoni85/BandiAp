@@ -51,6 +51,10 @@ class CatalogoTest(unittest.TestCase):
         risultato = self.avviso("", pdf="Scadenza per la presentazione delle domande: 20/12/2026")
         self.assertEqual(risultato["bando"]["scadenza"], "2026-12-20")
 
+    def test_scadenza_pdf_con_ora_e_data_in_punti(self):
+        pdf = "Sottoscritto dal richiedente, ENTRO E NON OLTRE LE ORE 23:59 DEL GIORNO 16.11.2026"
+        self.assertEqual(self.avviso("", pdf=pdf)["esito"], "SCADUTO")
+
     def test_sportello_verificato(self):
         testo = (
             "Lazio, Umbria e Marche. 35 anni non ancora compiuti. "

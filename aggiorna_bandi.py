@@ -192,7 +192,7 @@ def converti_data(testo):
 
     # gg/mm/aaaa
     match = re.search(
-        r"([0-3]?\d)[/-]([01]?\d)[/-](20\d{2})",
+        r"([0-3]?\d)[./-]([01]?\d)[./-](20\d{2})",
         testo,
     )
 
@@ -859,11 +859,11 @@ def genera_id(fonte, chiave):
 # REGIONE MARCHE
 # ============================================================
 
-DATA_ITALIANA = r"[0-3]?\d(?:[/-][01]?\d[/-]|\s+[a-zàèéìòù]+\s+)20\d{2}"
+DATA_ITALIANA = r"[0-3]?\d(?:[./-][01]?\d[./-]|\s+[a-zàèéìòù]+\s+)20\d{2}"
 SCADENZA = re.compile(
     rf"(?:scadenza(?: (?:per la presentazione delle domande|termini partecipazione))?"
-    rf"\s*[:|–—-]?|(?:domand[ae]|istanze).{{0,85}}?\bentro(?: e non oltre)?)"
-    rf"\s*(?:il\s+)?(?:le ore \d{{1,2}}[:.]\d{{2}} del\s+)?"
+    rf"\s*[:|–—-]?|(?:domand[ae]|istanz[ae]|richiedente).{{0,85}}?\bentro(?: e non oltre)?)"
+    rf"\s*(?:il\s+)?(?:le ore \d{{1,2}}[:.]\d{{2}} del\s+(?:giorno\s+)?)?"
     rf"(?:(?:lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica)\s+)?"
     rf"({DATA_ITALIANA})", re.I,
 )
