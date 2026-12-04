@@ -2,24 +2,24 @@ import json
 import re
 import html as html_lib
 import hashlib
-from difflib import SequenceMatcher
 from datetime import datetime
 from pathlib import Path
-from urllib.request import Request, urlopen
 from urllib.parse import urljoin, urlparse, parse_qs
+from zoneinfo import ZoneInfo
+from fonti_ufficiali import FONTI, allegato_bando, link_ufficiali, scarica_risorsa, url_ufficiale
 
 
 # ============================================================
 # BandiAP - Motore automatico bandi
-# VERSIONE 10.3
+# VERSIONE 11
 # ============================================================
 
-VERSIONE = "11.0-dev"
+VERSIONE = "11.0"
 
 BASE_DIR = Path(__file__).resolve().parent
 BANDI_FILE = BASE_DIR / "bandi.json"
 
-OGGI = datetime.now().date()
+OGGI = datetime.now(ZoneInfo("Europe/Rome")).date()
 ANNO = OGGI.year
 
 
@@ -110,25 +110,7 @@ def normalizza(testo):
 
 def scarica(url):
 
-    req = Request(
-        url,
-        headers={
-            "User-Agent":
-                "Mozilla/5.0 (compatible; BandiAP/10.8)",
-            "Accept-Language":
-                "it-IT,it;q=0.9",
-        },
-    )
-
-    with urlopen(
-        req,
-        timeout=30,
-    ) as risposta:
-
-        return risposta.read().decode(
-            "utf-8",
-            errors="ignore",
-        )
+    return scarica_risorsa(url).decode("utf-8", errors="replace")
 
 
 # ============================================================
@@ -141,12 +123,32 @@ def carica_database():
         dati = json.load(f)
     if isinstance(dati, dict):
         dati = dati.get("bandi")
-    if not isinstance(dati, list) or not all(isinstance(x, dict) for x in dati):
-        raise ValueError("Database non valido: aggiornamento annullato")
+    valida_database(dati)
     return dati
 
 
+def valida_database(dati):
+    if not isinstance(dati, list):
+        raise ValueError("Database non valido")
+    visti = set()
+    for bando in dati:
+        if not isinstance(bando, dict) or not all(
+            isinstance(bando.get(campo), str) and bando[campo].strip()
+            for campo in ("nome", "ente", "url")
+        ):
+            raise ValueError("Record incompleto nel database")
+        identita = str(bando.get("id", ""))
+        if (
+            bando.get("id") is None or not identita or identita in visti
+            or not url_ufficiale(bando["url"])
+            or (bando.get("urlPdf") and not url_ufficiale(bando["urlPdf"]))
+        ):
+            raise ValueError(f"Identità o fonte non valida: {identita}")
+        visti.add(identita)
+
+
 def salva_database(database):
+    valida_database(database)
     import os
     import tempfile
     fd, nome = tempfile.mkstemp(dir=BANDI_FILE.parent, suffix=".tmp")
@@ -292,7 +294,7 @@ def estrai_finestre(testo):
     visti = set()
 
     def aggiungi(inizio, fine):
-        if not inizio or not fine:
+        if not inizio or not fine or inizio > fine:
             return
         chiave = (inizio, fine)
         if chiave not in visti:
@@ -464,6 +466,18 @@ def classifica_beneficiario(
     ):
         return "ENTE_PUBBLICO"
 
+    # Le parole generiche nel testo (es. un’informativa privacy) non identificano i beneficiari.
+    destinatari = normalizza(beneficiari)
+    titolo_n = normalizza(titolo)
+    if re.search(
+        r"\b(persone fisiche|famiglie|nuclei familiari|cittadini residenti|"
+        r"studenti residenti|lavoratori disoccupati|donne con familiari)\b",
+        destinatari + " " + titolo_n,
+    ):
+        if re.search(r"\b(imprese|mpmi|pmi)\b", destinatari):
+            return "MISTO"
+        return "PERSONA_FISICA"
+
     # NUOVE IMPRESE
     if any(
         x in t
@@ -566,9 +580,6 @@ def classifica_beneficiario(
     titolo_n = normalizza(titolo)
 
     if "internazionalizzazione" in titolo_n:
-        return "IMPRESA"
-
-    if "voucher" in titolo_n:
         return "IMPRESA"
 
     return "NON_DETERMINATO"
@@ -732,12 +743,16 @@ def pubblicabile(tipo):
         "PROFESSIONISTA",
         "AGRICOLTURA",
         "ASSOCIAZIONE_ETS",
+        "PERSONA_FISICA",
+        "MISTO",
     )
 
 
 def profili(tipo):
 
     return {
+        "PERSONA_FISICA": ["persona fisica"],
+        "MISTO": ["persona fisica", "impresa"],
         "IMPRESA": [
             "micro",
             "piccola",
@@ -843,175 +858,112 @@ def genera_id(fonte, chiave):
 # REGIONE MARCHE
 # ============================================================
 
-def estrai_id_regione(html):
-
-    ids = set()
-
-    # idb=12345
-    for valore in re.findall(
-        r"[?&]idb=(\d+)",
-        html,
-        flags=re.I,
-    ):
-
-        ids.add(valore)
-
-    return sorted(ids)
+DATA_ITALIANA = r"[0-3]?\d(?:[/-][01]?\d[/-]|\s+[a-zàèéìòù]+\s+)20\d{2}"
+SCADENZA = re.compile(
+    rf"(?:scadenza(?: (?:per la presentazione delle domande|termini partecipazione))?"
+    rf"\s*[:|–—-]?|(?:domand[ae]|istanze).{{0,85}}?\bentro(?: e non oltre)?)"
+    rf"\s*(?:il\s+)?(?:le ore \d{{1,2}}[:.]\d{{2}} del\s+)?"
+    rf"(?:(?:lunedì|martedì|mercoledì|giovedì|venerdì|sabato|domenica)\s+)?"
+    rf"({DATA_ITALIANA})", re.I,
+)
 
 
-def campo_regione(testo, nome, prossimo=None):
+def territorio_applicabile(titolo, requisiti, territorio):
+    testo = normalizza(titolo)
+    if re.search(r"\bgal (?:montefeltro|fermano|flaminia|colli esini|sibilla)\b", testo):
+        return ""
+    if re.search(r"\b(?:provincia|comune) di (?:pesaro|urbino|ancona|fermo|macerata)\b", testo + " " + normalizza(requisiti)):
+        if "ascoli piceno" not in testo + " " + normalizza(requisiti):
+            return ""
+    if re.search(r"\b(?:solo|esclusivamente) (?:in|nelle regioni) (?:umbria|lazio|abruzzo|campania|sicilia|sardegna|puglia|calabria|basilicata|molise|toscana)\b", normalizza(requisiti)):
+        return ""
+    return territorio
 
-    """
-    Estrae campi dalla scheda Regione convertita in testo.
-    """
 
-    if prossimo:
-
-        pattern = (
-            re.escape(nome)
-            + r"\s*:\s*(.*?)\s*"
-            + re.escape(prossimo)
-            + r"\s*:"
+def valuta_avviso(titolo, url, ente, territorio, testo, pdf="", url_pdf="",
+                  id_fonte="", scadenza_elenco=""):
+    esito = {"titolo": titolo, "url": url, "ente": ente, "idFonte": id_fonte}
+    requisiti = ""
+    for contenuto in (testo, pdf):
+        campo = re.search(
+            r"(?:soggetti ammessi beneficiari|beneficiari|destinatari|a chi si rivolge)"
+            r"\s*[:|]\s*(.{5,600}?)(?=\s+(?:note|scadenza|allegati|contatto|"
+            r"requisiti|articolo|dotazione|modalità)\s*[:|]|$)", contenuto, re.I,
         )
-
+        if campo:
+            requisiti = campo[1].strip()
+            break
+    territorio = territorio_applicabile(titolo, requisiti, territorio)
+    if not territorio:
+        return dict(esito, esito="FUORI_TERRITORIO")
+    if chiusura_esplicita(testo):
+        return dict(esito, esito="CHIUSO")
+    if territorio == "Italia":
+        ambito = normalizza(titolo + " " + requisiti + " " + testo[:12000])
+        if not re.search(r"\b(tutta italia|tutto il territorio nazionale|sull intero territorio nazionale|marche|ascoli piceno)\b", ambito):
+            return dict(esito, esito="DA_VERIFICARE")
+    # Una finestra deve riguardare le domande, non il periodo delle spese.
+    finestre = [
+        match[0] for match in re.finditer(
+            r"(?:presentazione|presentat[ae]|inviat[ae]|trasmess[ae]|presentare)\b.{0,400}",
+            testo + " " + pdf, re.I,
+        ) if re.search(r"\b(?:domand[ae]|istanze)\b", match[0], re.I)
+    ]
+    finestra = finestra_attuale(" ".join(finestre))
+    date_testo = {converti_data(m[1]) for m in SCADENZA.finditer(testo)} - {""}
+    date_pdf = {converti_data(m[1]) for m in SCADENZA.finditer(pdf)} - {""}
+    if finestra and (not date_testo or date_testo == {finestra["scadenza"]}):
+        scadenza = finestra["scadenza"]
+    elif len(date_testo) == 1 and not finestra:
+        scadenza = next(iter(date_testo))
+    elif not date_testo and scadenza_elenco and not finestra:
+        scadenza = scadenza_elenco
+    elif not date_testo and len(date_pdf) == 1 and not finestra:
+        scadenza = next(iter(date_pdf))
     else:
+        return dict(esito, esito="DA_VERIFICARE")
+    if not data_obj(scadenza):
+        return dict(esito, esito="DA_VERIFICARE")
+    if data_obj(scadenza) < OGGI:
+        return dict(esito, esito="SCADUTO")
 
-        pattern = (
-            re.escape(nome)
-            + r"\s*:\s*(.*)"
-        )
-
-    match = re.search(
-        pattern,
-        testo,
-        flags=re.I | re.S,
-    )
-
-    if match:
-        return match.group(1).strip()
-
-    return ""
-
-
-def analizza_regione_id(idb):
-
-    url = REGIONE_URL + "/p/1/t/112?idb=" + str(idb)
-
-    try:
-        html = scarica(url)
-    except Exception as e:
-        print(f"  ERRORE Regione ID {idb}: {e}")
-        return {"esito": "DA_VERIFICARE", "titolo": f"Regione Marche ID {idb}", "url": url}
-
-    testo = pulisci_html(html)
-    titolo = ""
-
-    patterns_titolo = (
-        r"Titolo\s*:?\s*(.*?)\s+(?:Area organizzativa|Struttura|Data di pubblicazione|Scadenza)\s*: ?",
-        r"(?:^|\s)Titolo\s*:?\s*(.{20,500}?)(?=\s{2,}|Area organizzativa|Struttura|Scadenza)",
-    )
-
-    for pattern in patterns_titolo:
-        m = re.search(pattern, testo, flags=re.I | re.S)
-        if m:
-            candidato = re.sub(r"\s+", " ", m.group(1)).strip(" -|:")
-            if len(candidato) >= 10:
-                titolo = candidato
-                break
-
-    if not titolo:
-        headings = re.findall(r"<h[1-4][^>]*>(.*?)</h[1-4]>", html, flags=re.I | re.S)
-        for h in headings:
-            candidato = pulisci_html(h).strip()
-            n = normalizza(candidato)
-            if len(candidato) >= 15 and "bandi e opportunita" not in n and "bandi attivi" not in n and "regione marche" not in n:
-                titolo = candidato
-                break
-
-    if not titolo:
-        m = re.search(r"<title[^>]*>(.*?)</title>", html, flags=re.I | re.S)
-        if m:
-            titolo = pulisci_html(m.group(1))
-            titolo = re.sub(r"\s*[-|]\s*Regione Marche.*$", "", titolo, flags=re.I).strip()
-
-    if not titolo:
-        titolo = f"Regione Marche ID {idb}"
-
-    beneficiari = ""
-    for pattern in (
-        r"Soggetti ammessi beneficiari\s*:?\s*(.*?)\s+(?:Note|Scadenza|Allegati|Contatto)\s*: ?",
-        r"(?:Beneficiari|Destinatari)\s*:?\s*(.*?)\s+(?:Note|Scadenza|Allegati|Contatto)\s*: ?",
-    ):
-        m = re.search(pattern, testo, flags=re.I | re.S)
-        if m:
-            beneficiari = re.sub(r"\s+", " ", m.group(1)).strip()
-            if beneficiari:
-                break
-
-    note = testo[:20000]
-
-    if chiusura_esplicita(note):
-        return {"esito": "CHIUSO", "titolo": titolo, "url": url}
-
-    finestra = finestra_attuale(note)
-    if finestra:
-        if finestra["stato"] == "PROGRAMMATO":
-            return {
-                "esito": "PROGRAMMATO",
-                "titolo": titolo,
-                "url": url,
-                "prossimaApertura": finestra["prossimaApertura"],
-            }
-        scadenza_effettiva = finestra["scadenza"]
-    else:
-        scadenza_effettiva = ""
-        for pattern in (
-            r"Scadenza\s*:?\s*([0-3]?\d[/-][01]?\d[/-]20\d{2})",
-            r"Scadenza\s*:?\s*([0-3]?\d\s+[a-zàèéìòù]+\s+20\d{2})",
-            r"Scadenza.{0,80}?([0-3]?\d[/-][01]?\d[/-]20\d{2})",
-            r"Scadenza.{0,80}?([0-3]?\d\s+[a-zàèéìòù]+\s+20\d{2})",
-        ):
-            m = re.search(pattern, testo, flags=re.I)
-            if m:
-                scadenza_effettiva = converti_data(m.group(1))
-                if scadenza_effettiva:
-                    break
-
-    d = data_obj(scadenza_effettiva)
-    if not d:
-        return {"esito": "DA_VERIFICARE", "titolo": titolo, "url": url}
-    if d < OGGI:
-        return {"esito": "CHIUSO", "titolo": titolo, "url": url}
-
-    categoria = classifica_beneficiario(titolo, beneficiari, note)
+    categoria = raffina_beneficiario_da_titolo(titolo, classifica_beneficiario(titolo, requisiti))
     if not pubblicabile(categoria):
-        return {"esito": "ESCLUSO", "titolo": titolo, "categoria": categoria, "url": url}
+        return dict(esito, esito="ESCLUSO", categoria=categoria)
+    dotazione = re.search(
+        r"(?:dotazione finanziaria|risorse stanziate)\s*(?:[:|]|è pari a|pari a)\s*((?:€|euro)\s*[\d.,]+|[\d.,]+\s*(?:euro|€))",
+        testo + " " + pdf, re.I,
+    )
+    stato = finestra["stato"] if finestra else "APERTO"
+    return dict(esito, esito="PUBBLICABILE", bando={
+        "id": genera_id(ente, id_fonte or url),
+        "idFonte": id_fonte,
+        "nome": titolo, "ente": ente, "stato": stato,
+        "scadenza": scadenza, "scadenzaTesto": formatta_data(scadenza),
+        "prossimaApertura": finestra["prossimaApertura"] if finestra else "",
+        "profili": profili(categoria), "settori": classifica_settori(titolo + " " + requisiti),
+        "beneficiarioTipo": categoria, "requisiti": requisiti or "Consultare la fonte ufficiale.",
+        "dotazione": dotazione[1] if dotazione else "Da verificare sulla fonte ufficiale",
+        "territorio": territorio, "url": url, "urlPdf": url_pdf,
+        "fonteAutomatica": True, "versioneMotore": VERSIONE, "ultimoControllo": OGGI.isoformat(),
+    })
 
-    return {
-        "esito": "PUBBLICABILE",
-        "bando": {
-            "id": genera_id("Regione Marche", idb),
-            "idFonte": str(idb),
-            "nome": titolo,
-            "ente": "Regione Marche",
-            "stato": "APERTO",
-            "scadenza": scadenza_effettiva,
-            "scadenzaTesto": formatta_data(scadenza_effettiva),
-            "profili": profili(categoria),
-            "settori": classifica_settori(titolo + " " + beneficiari + " " + note),
-            "beneficiarioTipo": categoria,
-            "beneficiari": beneficiari,
-            "descrizione": "Bando presente nella fonte ufficiale Regione Marche.",
-            "requisiti": beneficiari or "Consultare la fonte ufficiale.",
-            "dotazione": "Verificare sulla fonte ufficiale",
-            "territorio": "Regione Marche",
-            "url": url,
-            "fonteAutomatica": True,
-            "versioneMotore": VERSIONE,
-            "ultimoControllo": OGGI.isoformat(),
-        },
-    }
 
+def leggi_avviso(titolo, url, ente, territorio, id_fonte="", scadenza_elenco="", pagina=None):
+    try:
+        if pagina is None:
+            pagina = scarica(url)
+    except (OSError, ValueError) as errore:
+        print(f"Fonte non raggiungibile {url}: {errore}")
+        return {"esito": "DA_VERIFICARE", "url": url, "titolo": titolo}
+    testo = pulisci_html(pagina)
+    if id_fonte and not re.search(rf"identificativo(?: bando)?\s*[:|]?\s*{id_fonte}\b", testo, re.I):
+        print(f"Scheda regionale non riconosciuta: {url}")
+        return {"esito": "DA_VERIFICARE", "url": url, "titolo": titolo}
+    pdf, url_pdf = allegato_bando(pagina, url, pulisci_html)
+    return valuta_avviso(
+        titolo, url, ente, territorio, testo, pdf, url_pdf, id_fonte, scadenza_elenco,
+    )
 
 
 def controlla_regione():
@@ -1023,13 +975,8 @@ def controlla_regione():
 
     risultati = []
 
-    # Le schede di dettaglio Regione possono rispondere con una pagina
-    # di protezione ("We apologize..."). La pagina elenco, invece,
-    # contiene già titolo, ID e scadenza: usiamo quella come fonte.
-    urls = [REGIONE_URL]
-
-    for pagina in range(2, 8):
-        urls.append(f"{REGIONE_URL}/p/{pagina}")
+    # Il filtro ufficiale CSR integra l'elenco generale.
+    urls = [REGIONE_URL, f"{REGIONE_URL}?p=2", f"{REGIONE_URL}?f=3&p=1"]
 
     visti = set()
     candidati = []
@@ -1080,105 +1027,18 @@ def controlla_regione():
     print(f"Bandi Regione letti da elenco: {len(candidati)}")
 
     for item in candidati:
-
+        if data_obj(item["scadenza"]) < OGGI:
+            continue
         idb = item["idb"]
+        url = f"{REGIONE_URL}?idb={idb}"
         titolo = item["titolo"]
-        scadenza = item["scadenza"]
-        d = data_obj(scadenza)
-
-        url = (
-            REGIONE_URL
-            + "/p/1/t/112?idb="
-            + str(idb)
+        if not territorio_applicabile(titolo, "", "Regione Marche"):
+            continue
+        risultato = leggi_avviso(
+            titolo, url, "Regione Marche", "Regione Marche",
+            id_fonte=idb, scadenza_elenco=item["scadenza"],
         )
-
-        if not d:
-            risultato = {
-                "esito": "DA_VERIFICARE",
-                "titolo": titolo,
-                "url": url,
-            }
-
-        elif d < OGGI:
-            risultato = {
-                "esito": "CHIUSO",
-                "titolo": titolo,
-                "url": url,
-            }
-
-        else:
-            # Classificazione basata sul titolo dell'elenco.
-            categoria = classifica_beneficiario(
-                titolo,
-                "",
-                "",
-            )
-
-            # V10.8: raffinamento prudenziale per evitare falsi positivi.
-            categoria = raffina_beneficiario_da_titolo(
-                titolo,
-                categoria,
-            )
-
-            if not pubblicabile(categoria):
-
-                risultato = {
-                    "esito": "ESCLUSO",
-                    "titolo": titolo,
-                    "categoria": categoria,
-                    "url": url,
-                }
-
-            else:
-
-                risultato = {
-                    "esito": "PUBBLICABILE",
-                    "bando": {
-                        "id": genera_id("Regione Marche", idb),
-                        "idFonte": str(idb),
-                        "nome": titolo,
-                        "ente": "Regione Marche",
-                        "stato": "APERTO",
-                        "scadenza": scadenza,
-                        "scadenzaTesto": formatta_data(scadenza),
-                        "profili": profili(categoria),
-                        "settori": classifica_settori(titolo),
-                        "beneficiarioTipo": categoria,
-                        "beneficiari": "",
-                        "descrizione": (
-                            "Bando presente nell'elenco ufficiale "
-                            "dei bandi attivi della Regione Marche."
-                        ),
-                        "requisiti": (
-                            "Consultare la scheda ufficiale del bando."
-                        ),
-                        "dotazione": (
-                            "Verificare sulla fonte ufficiale"
-                        ),
-                        "territorio": "Regione Marche",
-                        "url": url,
-                        "fonteAutomatica": True,
-                        "versioneMotore": VERSIONE,
-                        "ultimoControllo": OGGI.isoformat(),
-                    },
-                }
-
-        esito = risultato["esito"]
-
-        nome_log = (
-            risultato.get("titolo")
-            or risultato.get("bando", {}).get("nome", "")
-        )
-
-        if esito == "ESCLUSO" and risultato.get("categoria"):
-            print(
-                f"[{idb}] {esito} ({risultato.get('categoria')}): "
-                f"{nome_log}"
-            )
-        else:
-            print(f"[{idb}] {esito}: {nome_log}")
         risultati.append(risultato)
-
     return risultati
 
 
@@ -1211,7 +1071,7 @@ def estrai_link_camera(html):
                 continue
 
         url = urljoin(CAMERA_URL, href_dec)
-        if "marche.camcom.it" not in urlparse(url).netloc.lower():
+        if not url_ufficiale(url) or urlparse(url).hostname != "www.marche.camcom.it":
             continue
 
         chiave = url.rstrip("/")
@@ -1224,66 +1084,39 @@ def estrai_link_camera(html):
 
 
 def analizza_camera(link):
+    return leggi_avviso(link["titolo"], link["url"], "Camera di Commercio delle Marche", "Regione Marche")
 
-    titolo = link["titolo"]
-    url = link["url"]
 
-    try:
-        html = scarica(url)
-    except Exception:
-        return {"esito": "DA_VERIFICARE", "titolo": titolo, "url": url}
-
-    testo = pulisci_html(html)
-
-    if chiusura_esplicita(testo):
-        return {"esito": "CHIUSO", "titolo": titolo, "url": url}
-
-    scadenza = ""
-    for pattern in (
-        r"Scadenza\s+termini\s+partecipazione\s*(?:[:|–—-]\s*)?([0-3]?\d[/-][01]?\d[/-]20\d{2})",
-        r"Scadenza\s+termini\s+partecipazione\s*(?:[:|–—-]\s*)?([0-3]?\d\s+[a-zàèéìòù]+\s+20\d{2})",
-        r"entro il\s+([0-3]?\d[/-][01]?\d[/-]20\d{2})",
-        r"entro il\s+([0-3]?\d\s+[a-zàèéìòù]+\s+20\d{2})",
-        r"fino al\s+([0-3]?\d[/-][01]?\d[/-]20\d{2})",
-    ):
-        m = re.search(pattern, testo, flags=re.I)
-        if m:
-            scadenza = converti_data(m.group(1))
-            if scadenza:
-                break
-
-    d = data_obj(scadenza)
-    if not d:
-        return {"esito": "DA_VERIFICARE", "titolo": titolo, "url": url}
-    if d < OGGI:
-        return {"esito": "CHIUSO", "titolo": titolo, "url": url}
-
-    categoria = classifica_beneficiario(titolo, testo[:7000], "")
-    if not pubblicabile(categoria):
-        return {"esito": "ESCLUSO", "titolo": titolo, "categoria": categoria, "url": url}
-
-    return {
-        "esito": "PUBBLICABILE",
-        "bando": {
-            "id": genera_id("Camera Marche", url),
-            "nome": titolo,
-            "ente": "Camera di Commercio delle Marche",
-            "stato": "APERTO",
-            "scadenza": scadenza,
-            "scadenzaTesto": formatta_data(scadenza),
-            "profili": profili(categoria),
-            "settori": classifica_settori(titolo + " " + testo[:7000]),
-            "beneficiarioTipo": categoria,
-            "descrizione": "Opportunità verificata sulla fonte ufficiale della Camera di Commercio delle Marche.",
-            "requisiti": "Consultare la fonte ufficiale.",
-            "dotazione": "Verificare sulla fonte ufficiale",
-            "territorio": "Regione Marche",
-            "url": url,
-            "fonteAutomatica": True,
-            "versioneMotore": VERSIONE,
-            "ultimoControllo": OGGI.isoformat(),
-        },
-    }
+def controlla_fonti_aggiuntive():
+    risultati = []
+    visti = set()
+    for ente, elenco, territorio in FONTI:
+        try:
+            pagina = scarica(elenco)
+        except (OSError, ValueError) as errore:
+            print(f"Fonte non raggiungibile {elenco}: {errore}")
+            continue
+        if ente == "GSE":
+            risultati.append(leggi_avviso("Conto Termico 3.0", elenco, ente, territorio, pagina=pagina))
+            continue
+        candidati = {}
+        for url, contenuto in link_ufficiali(pagina, elenco):
+            titolo = pulisci_html(contenuto)
+            if ente == "Invitalia":
+                valido = "/incentivi-e-strumenti/" in urlparse(url).path
+            else:
+                valido = bool(re.search(r"/IDPagina/\d+", url)) and bool(
+                    re.search(r"\b(avviso|contribut[oi]|voucher|bonus|bando)\b", titolo, re.I)
+                )
+            if valido and len(titolo) >= 20 and url not in visti:
+                candidati.setdefault(url, titolo)
+        print(f"{ente}: {len(candidati)} schede candidate")
+        for url, titolo in list(candidati.items())[:12]:
+            visti.add(url)
+            risultato = leggi_avviso(titolo, url, ente, territorio)
+            print(f"{ente} [{risultato['esito']}]: {titolo}")
+            risultati.append(risultato)
+    return risultati
 
 
 def controlla_camera():
@@ -1417,7 +1250,7 @@ def controlla_gal():
         )
 
         codice = codici[0].upper() if codici else "GAL"
-        chiave = codice + "|" + scadenza + "|" + normalizza(titolo)[:120]
+        chiave = codice + "|" + normalizza(titolo)
 
         if chiave in visti:
             continue
@@ -1524,626 +1357,78 @@ def controlla_gal():
     return risultati
 
 
-def prepara_database(database):
-
-    """
-    Prima esecuzione V10:
-    conserva i record manuali.
-
-    Elimina eventuali automatici prodotti
-    dalle vecchie versioni.
-
-    Dalla seconda esecuzione i record V10
-    vengono mantenuti e aggiornati.
-    """
-
-    risultato = []
-    eliminati = 0
-
-    for bando in database:
-
-        automatico = (
-            bando.get("fonteAutomatica")
-            is True
-        )
-
-        versione = bando.get(
-            "versioneMotore"
-        )
-
-        if (
-            automatico
-            and versione != VERSIONE
-        ):
-
-            eliminati += 1
-            continue
-
-        risultato.append(
-            bando
-        )
-
-    return risultato, eliminati
+def identita_url(url):
+    if not url_ufficiale(url):
+        return ""
+    parti = urlparse(url)
+    id_regione = parse_qs(parti.query).get("idb", [""])[0]
+    if parti.hostname.endswith("regione.marche.it") and id_regione.isdecimal():
+        return f"regione.marche.it?idb={id_regione}"
+    if parti.path.rstrip("/") in ("", "/bandi", "/Entra-in-Regione/Bandi-e-opportunita/Bandi-attivi"):
+        return ""
+    return parti.netloc.lower() + parti.path.rstrip("/") + (f"?{parti.query}" if parti.query else "")
 
 
 def trova_esistente(database, nuovo):
-    # Shared listing URLs and intervention codes are not unique identities.
+    url = identita_url(nuovo.get("url", ""))
     for bando in database:
-        if nuovo.get("ente") != bando.get("ente"):
-            continue
         if nuovo.get("id") and nuovo["id"] == bando.get("id"):
             return bando
-        if nuovo.get("idFonte") and str(nuovo["idFonte"]) == str(bando.get("idFonte")):
-            return bando
-        nome = normalizza(nuovo.get("nome", ""))
-        if nome and nome == normalizza(bando.get("nome", "")):
-            if not (nuovo.get("idFonte") and bando.get("idFonte")):
+        if nuovo.get("ente") == bando.get("ente"):
+            if nuovo.get("idFonte") and str(nuovo["idFonte"]) == str(bando.get("idFonte")):
                 return bando
+        if url and url == identita_url(bando.get("url", "")):
+            return bando
     return None
 
 
-def inserisci_o_aggiorna(
-    database,
-    nuovo,
-):
+def aggiorna_database(database, risultati):
+    from collections import Counter
 
-    esistente = trova_esistente(
-        database,
-        nuovo,
-    )
-
-    if esistente is None:
-
-        database.append(nuovo)
-        return "NUOVO"
-
-    if esistente.get("fonteAutomatica") is not True:
-        print(f"Record editoriale preservato: {esistente.get('nome')}")
-        return "INVARIATO"
-
-    modificato = False
-
-    campi = (
-        "nome",
-        "ente",
-        "stato",
-        "scadenza",
-        "scadenzaTesto",
-        "profili",
-        "settori",
-        "beneficiarioTipo",
-        "beneficiari",
-        "descrizione",
-        "requisiti",
-        "dotazione",
-        "territorio",
-        "url",
-    )
-
-    for campo in campi:
-
-        if campo not in nuovo:
-            continue
-
-        if (
-            esistente.get(campo)
-            != nuovo.get(campo)
-        ):
-
-            esistente[campo] = (
-                nuovo.get(campo)
-            )
-
-            modificato = True
-
-    if (
-        esistente.get("fonteAutomatica")
-        is True
-    ):
-
-        esistente["versioneMotore"] = (
-            VERSIONE
-        )
-
-    esistente["ultimoControllo"] = (
-        OGGI.isoformat()
-    )
-
-    if modificato:
-        return "AGGIORNATO"
-
-    return "INVARIATO"
-
-
-# ============================================================
-# DEDUPLICAZIONE GAL / REGIONE
-# ============================================================
-
-def probabile_duplicato(database, nuovo):
-    # Cross-source matches require explicit identity evidence; never merge by code alone.
-    return None
-
-
-# ============================================================
-# DEDUPLICAZIONE MANUALI / AUTOMATICI
-# ============================================================
-
-PAROLE_DEBOLI_DUPLICATO = {
-    "bando", "avviso", "pubblico", "pubblica", "regione", "marche",
-    "reg", "ue", "dgr", "anno", "annualita", "approvazione",
-    "intervento", "sostegno", "contributo", "contributi",
-    "finanziamento", "misura", "progetto", "progetti",
-    "per", "alla", "alle", "agli", "delle", "della", "degli",
-    "del", "dei", "di", "da", "in", "su", "e", "a", "con"
-}
-
-
-def token_distintivi(testo):
-
-    parole = normalizza(testo).split()
-
-    return {
-        p for p in parole
-        if len(p) >= 4
-        and p not in PAROLE_DEBOLI_DUPLICATO
-        and not p.isdigit()
-    }
-
-
-def frase_distintiva_comune(a, b):
-
-    a_n = normalizza(a)
-    b_n = normalizza(b)
-
-    # Frasi particolarmente identificative che consentono
-    # di riconoscere anche titoli manuali molto abbreviati.
-    frasi = (
-        "blue tongue",
-        "over 36",
-        "start innova",
-        "fondo nuovo credito",
-        "fondo credito nuove imprese",
-        "internazionalizzazione",
-        "imprenditorialita giovanile",
-        "linea di credito agevolata",
-    )
-
-    return any(
-        frase in a_n and frase in b_n
-        for frase in frasi
-    )
-
-
-def probabile_duplicato_manuale_automatico(manuale, automatico):
-
-    nome_m = manuale.get("nome", "")
-    nome_a = automatico.get("nome", "")
-
-    if not nome_m or not nome_a:
-        return False
-
-    # 1. Stesso URL
-    url_m = manuale.get("url", "").rstrip("/").lower()
-    url_a = automatico.get("url", "").rstrip("/").lower()
-
-    if url_m and url_a and url_m == url_a:
-        return True
-
-    # 2. Frase altamente distintiva comune
-    if frase_distintiva_comune(nome_m, nome_a):
-        return True
-
-    # 3. Similarità testuale generale
-    n_m = normalizza(nome_m)
-    n_a = normalizza(nome_a)
-
-    ratio = SequenceMatcher(
-        None,
-        n_m,
-        n_a,
-    ).ratio()
-
-    if ratio >= 0.72:
-        return True
-
-    # 4. Sovrapposizione delle parole informative.
-    tm = token_distintivi(nome_m)
-    ta = token_distintivi(nome_a)
-
-    if not tm or not ta:
-        return False
-
-    comuni = tm & ta
-
-    # Il titolo manuale è spesso molto corto:
-    # se quasi tutte le sue parole distintive compaiono nel titolo
-    # automatico, consideriamo i record duplicati.
-    copertura_manuale = len(comuni) / len(tm)
-
-    unione = tm | ta
-    jaccard = len(comuni) / len(unione) if unione else 0
-
-    if len(comuni) >= 3 and copertura_manuale >= 0.60:
-        return True
-
-    if len(comuni) >= 4 and jaccard >= 0.35:
-        return True
-
-    return False
-
-
-def valore_editoriale_manual(manuale, automatico, campo):
-
-    valore_m = manuale.get(campo)
-    valore_a = automatico.get(campo)
-
-    if valore_m in (None, "", [], {}):
-        return valore_a
-
-    # Titolo: preferiamo quello manuale se è sensibilmente più corto
-    # ma contiene comunque termini distintivi in comune.
-    if campo == "nome":
-
-        if (
-            len(str(valore_m)) < len(str(valore_a or ""))
-            and probabile_duplicato_manuale_automatico(
-                manuale,
-                automatico,
-            )
-        ):
-            return valore_m
-
-        return valore_a or valore_m
-
-    # Campi editoriali: un valore manuale specifico è preferibile
-    # ai placeholder automatici.
-    placeholder = (
-        "verificare sulla fonte ufficiale",
-        "consultare la fonte ufficiale",
-        "consultare la scheda ufficiale del bando",
-        "bando presente nell elenco ufficiale",
-    )
-
-    testo_a = normalizza(str(valore_a or ""))
-
-    if (
-        not valore_a
-        or any(x in testo_a for x in placeholder)
-    ):
-        return valore_m
-
-    # Se il manuale è molto più informativo, manteniamolo.
-    if (
-        campo in ("descrizione", "requisiti", "dotazione")
-        and len(str(valore_m)) > len(str(valore_a or "")) * 1.35
-    ):
-        return valore_m
-
-    return valore_a
-
-
-def deduplica_manuali_automatici(database):
-
-    manuali = [
-        b for b in database
-        if b.get("fonteAutomatica") is not True
-    ]
-
-    automatici = [
-        b for b in database
-        if b.get("fonteAutomatica") is True
-    ]
-
-    eliminati = 0
-
-    for automatico in automatici:
-
-        duplicati = [
-            manuale
-            for manuale in manuali
-            if probabile_duplicato_manuale_automatico(
-                manuale,
-                automatico,
-            )
-        ]
-
-        for manuale in duplicati:
-
-            print(
-                "DUPLICATO MANUALE/AUTOMATICO: "
-                f"{manuale.get('nome')} "
-                "-> "
-                f"{automatico.get('nome')}"
-            )
-
-            # Conserva la qualità editoriale del manuale.
-            for campo in (
-                "nome",
-                "descrizione",
-                "requisiti",
-                "dotazione",
-                "scadenzaTesto",
-            ):
-                automatico[campo] = valore_editoriale_manual(
-                    manuale,
-                    automatico,
-                    campo,
-                )
-
-            # Profili e settori: unione, senza duplicati.
-            for campo in ("profili", "settori"):
-
-                valori = []
-
-                for origine in (
-                    manuale.get(campo, []),
-                    automatico.get(campo, []),
-                ):
-                    if isinstance(origine, list):
-                        valori.extend(origine)
-
-                automatico[campo] = list(
-                    dict.fromkeys(
-                        x for x in valori if x
-                    )
-                )
-
-            if manuale in database:
-                database.remove(manuale)
-                eliminati += 1
-
-            if manuale in manuali:
-                manuali.remove(manuale)
-
-    return eliminati
-
-
-# ============================================================
-# MAIN
-# ============================================================
-
-def main():
-
-    print("=" * 60)
-    print(
-        "BandiAP - aggiornamento automatico V11 (sviluppo)"
-    )
-    print("=" * 60)
-
-    database = carica_database()
-
-    print(
-        f"Record iniziali: {len(database)}"
-    )
-
-    # Preserve existing records until explicitly validated.
-    eliminati = 0
-
-    print(
-        "Automatici pre-V10 eliminati: "
-        f"{eliminati}"
-    )
-
-    print(
-        "Record preservati: "
-        f"{len(database)}"
-    )
-
-    risultati = []
-
-    # ----------------------------------------
-    # TRE PARSER SEPARATI
-    # ----------------------------------------
-
-    risultati.extend(
-        controlla_regione()
-    )
-
-    risultati.extend(
-        controlla_camera()
-    )
-
-    risultati.extend(
-        controlla_gal()
-    )
-
-    # ----------------------------------------
-    # CONTATORI
-    # ----------------------------------------
-
-    nuovi = 0
-    aggiornati = 0
-    invariati = 0
-    chiusi = 0
-    programmati = 0
-    verificare = 0
-    esclusi = 0
-    duplicati = 0
-
-    # ----------------------------------------
-    # RISULTATI
-    # ----------------------------------------
-
+    conteggi = Counter()
     for risultato in risultati:
-
-        esito = risultato.get(
-            "esito"
-        )
-
+        esito = risultato["esito"]
+        conteggi[esito] += 1
         if esito == "PUBBLICABILE":
-
             nuovo = risultato["bando"]
-
-            # Prima deduplica normale
-            esistente = trova_esistente(
-                database,
-                nuovo,
-            )
-
-            # Poi deduplica GAL / Regione
-            if (
-                esistente is None
-                and nuovo.get("ente")
-                == "GAL Piceno"
-            ):
-
-                duplicato = probabile_duplicato(
-                    database,
-                    nuovo,
-                )
-
-                if duplicato:
-
-                    duplicati += 1
-
-                    print(
-                        "DUPLICATO GAL/REGIONE: "
-                        f"{nuovo['nome']}"
-                    )
-
-                    continue
-
-            operazione = inserisci_o_aggiorna(
-                database,
-                nuovo,
-            )
-
-            if operazione == "NUOVO":
-
-                nuovi += 1
-
-                print(
-                    "NUOVO PUBBLICATO: "
-                    f"{nuovo['nome']}"
-                )
-
-            elif operazione == "AGGIORNATO":
-
-                aggiornati += 1
-
-            else:
-
-                invariati += 1
-
+            esistente = trova_esistente(database, nuovo)
+            if esistente is None:
+                database.append(nuovo)
+            elif esistente.get("fonteAutomatica") is True:
+                esistente.update({chiave: valore for chiave, valore in nuovo.items() if chiave != "id"})
         elif esito == "CHIUSO":
-
-            chiusi += 1
-
-        elif esito == "PROGRAMMATO":
-
-            programmati += 1
-
-            print(
-                "PROGRAMMATO: "
-                f"{risultato.get('titolo')} "
-                f"- prossima apertura "
-                f"{risultato.get('prossimaApertura')}"
-            )
-
-        elif esito == "DA_VERIFICARE":
-
-            verificare += 1
-
-        elif esito == "ESCLUSO":
-
-            esclusi += 1
-
-    # ----------------------------------------
-    # DEDUPLICA MANUALI / AUTOMATICI
-    # ----------------------------------------
-
-    # Disable destructive fuzzy deduplication pending identity validation.
-    duplicati_manuali = 0
-
-    print(
-        "DUPLICATI MANUALI/AUTOMATICI ELIMINATI: "
-        f"{duplicati_manuali}"
-    )
-
-    # ----------------------------------------
-    # AGGIORNA STATO RECORD V10 NON PIÙ APERTI
-    # ----------------------------------------
-
-    # Absence from a source is not proof of closure.
-    # A passed recorded deadline is enough to stop displaying APERTO.
+            esistente = trova_esistente(database, risultato)
+            if esistente and esistente.get("fonteAutomatica") is True:
+                esistente["stato"] = "CHIUSO"
     for bando in database:
         scadenza = data_obj(bando.get("scadenza"))
-        if bando.get("stato") == "APERTO" and scadenza and scadenza < OGGI:
+        if bando.get("stato") in {"APERTO", "PROGRAMMATO"} and scadenza and scadenza < OGGI:
             bando["stato"] = "SCADUTO"
-            print(f"SCADENZA TRASCORSA: {bando.get('nome')}")
-        elif bando.get("stato") == "APERTO" and not scadenza:
-            print(f"SCADENZA DA VERIFICARE: {bando.get('nome')}")
+    database.sort(key=lambda b: (
+        b.get("stato") not in {"APERTO", "PROGRAMMATO"},
+        b.get("scadenza") or "9999-12-31",
+        b["nome"].casefold(),
+    ))
+    return dict(conteggi)
 
-    # ----------------------------------------
-    # ORDINA
-    # ----------------------------------------
 
-    database.sort(
-        key=lambda b: (
-            b.get("stato") != "APERTO",
-            b.get("scadenza")
-            or "9999-12-31",
-            b.get("nome", "").lower(),
-        )
-    )
+def main():
+    import argparse
+    from copy import deepcopy
 
-    salva_database(database)
-
-    # ----------------------------------------
-    # RIEPILOGO
-    # ----------------------------------------
-
-    print()
-    print("=" * 60)
-    print("RIEPILOGO V11 (sviluppo)")
-    print("=" * 60)
-
-    print(
-        f"Automatici vecchi eliminati: {eliminati}"
-    )
-
-    print(
-        f"NUOVI PUBBLICATI: {nuovi}"
-    )
-
-    print(
-        f"AGGIORNATI: {aggiornati}"
-    )
-
-    print(
-        f"INVARIATI: {invariati}"
-    )
-
-    print(
-        f"CHIUSI/NON CANDIDABILI: {chiusi}"
-    )
-
-    print(
-        f"PROGRAMMATI: {programmati}"
-    )
-
-    print(
-        f"DA VERIFICARE: {verificare}"
-    )
-
-    print(
-        f"ESCLUSI PER BENEFICIARIO: {esclusi}"
-    )
-
-    print(
-        f"DUPLICATI GAL/REGIONE: {duplicati}"
-    )
-
-    print(
-        "DUPLICATI MANUALI/AUTOMATICI: "
-        f"{duplicati_manuali}"
-    )
-
-    print(
-        f"TOTALE DATABASE: {len(database)}"
-    )
-
-    print("=" * 60)
+    parser = argparse.ArgumentParser(description="Aggiorna il catalogo BandiAP")
+    parser.add_argument("--dry-run", action="store_true", help="Controlla le fonti senza scrivere il catalogo")
+    args = parser.parse_args()
+    database = carica_database()
+    iniziale = deepcopy(database)
+    risultati = []
+    for controlla in (controlla_regione, controlla_camera, controlla_gal, controlla_fonti_aggiuntive):
+        risultati.extend(controlla())
+    conteggi = aggiorna_database(database, risultati)
+    valida_database(database)
+    print(f"BandiAP {VERSIONE}: {len(iniziale)} → {len(database)} record; {conteggi}")
+    if not args.dry_run and iniziale != database:
+        salva_database(database)
 
 
 if __name__ == "__main__":

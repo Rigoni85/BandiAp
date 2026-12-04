@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="BandiAP - Trova bandi e agevolazioni per imprese e professionisti nelle Marche." />
+  <meta name="description" content="BandiAP - Trova bandi e agevolazioni per cittadini, imprese e professionisti nelle Marche." />
   <title>BandiAP | Trova bandi e agevolazioni</title>
 
   <style>
@@ -413,6 +413,10 @@
       .card-footer{align-items:flex-start;flex-direction:column}
       .source-link{width:100%}
     }
+    .toolbar-left{flex-wrap:wrap}
+    .resource-links{display:grid;gap:8px;justify-items:start}
+    details summary{cursor:pointer}
+    :focus-visible{outline:3px solid #2381c4;outline-offset:3px}
   </style>
 </head>
 
@@ -431,10 +435,9 @@
       </div>
 
       <div class="hero">
-        <h1>Trova opportunità utili per la tua attività.</h1>
+        <h1>Bandi per cittadini e imprese</h1>
         <p>
-          Un unico punto di accesso per consultare bandi, agevolazioni,
-          contributi e strumenti finanziari selezionati da fonti ufficiali.
+          Contributi e agevolazioni per Ascoli Piceno e le Marche, incluse le misure nazionali applicabili.
         </p>
       </div>
     </div>
@@ -473,8 +476,20 @@
 
         <div class="toolbar">
           <div class="toolbar-left">
+            <div class="field">
+              <label for="statusFilter">Stato</label>
+              <select id="statusFilter">
+                <option value="">Aperti e in apertura</option>
+                <option value="open">Aperti</option>
+                <option value="other">In apertura</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="territory">Territorio</label>
+              <select id="territory"><option value="">Tutti</option></select>
+            </div>
             <button class="btn btn-secondary" id="resetFilters">Azzera filtri</button>
-            <span class="result-count" id="resultCount"></span>
+            <span class="result-count" id="resultCount" role="status"></span>
           </div>
 
           <div class="field" style="min-width:210px">
@@ -542,47 +557,36 @@
         .trim();
     }
 
+    const dateRome = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Rome"});
+
     function parseDate(value) {
-      if (!value) return null;
-      const d = new Date(value + "T12:00:00");
-      return Number.isNaN(d.getTime()) ? null : d;
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+      const date = new Date(value + "T00:00:00Z");
+      return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : date;
     }
 
-    function todayStart() {
-      const d = new Date();
-      d.setHours(0,0,0,0);
-      return d;
-    }
-
-    function daysTo(dateString) {
-      const d = parseDate(dateString);
-      if (!d) return null;
-      return Math.ceil((d - todayStart()) / 86400000);
+    function daysTo(value) {
+      const date = parseDate(value);
+      return date ? (date - parseDate(dateRome.format(new Date()))) / 86400000 : null;
     }
 
     function isOpen(b) {
-      const status = normalize(b.stato);
-      if (status && status !== "aperto") return false;
-      const days = daysTo(b.scadenza);
-      return days === null || days >= 0;
+      return ["open", "soon"].includes(statusInfo(b).cls);
     }
 
     function statusInfo(b) {
       const status = normalize(b.stato);
       const days = daysTo(b.scadenza);
-
-      if (status === "scaduto" || status === "chiuso" || (days !== null && days < 0)) {
-        return {label:"SCADUTO", cls:"closed"};
+      const apertura = daysTo(b.prossimaApertura);
+      if (status === "chiuso") return {label:"CHIUSO", cls:"closed"};
+      if (status === "scaduto" || (days !== null && days < 0)) return {label:"SCADUTO", cls:"closed"};
+      if (status === "sospeso") return {label:"SOSPESO", cls:"closed"};
+      if (days === null || !["aperto", "programmato"].includes(status)) {
+        return {label:"DA VERIFICARE", cls:"unknown"};
       }
-
-      if (status === "programmato") {
-        return {label:"PROGRAMMATO", cls:"other"};
-      }
-
-      if (days !== null && days <= 15) {
-        return {label:"IN SCADENZA", cls:"soon"};
-      }
-
+      if (apertura !== null && apertura > 0) return {label:"IN APERTURA", cls:"other"};
+      if (status === "programmato" && apertura === null) return {label:"DA VERIFICARE", cls:"unknown"};
+      if (days <= 15) return {label:"IN SCADENZA", cls:"soon"};
       return {label:"APERTO", cls:"open"};
     }
 
@@ -613,7 +617,7 @@
       if (!d) return "Da verificare";
 
       return new Intl.DateTimeFormat("it-IT", {
-        day:"numeric", month:"long", year:"numeric"
+        day:"numeric", month:"long", year:"numeric", timeZone:"UTC"
       }).format(d);
     }
 
@@ -626,6 +630,15 @@
         .replaceAll("'","&#039;");
     }
 
+    function safeUrl(value) {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
+      } catch {
+        return "";
+      }
+    }
+
     function cardHtml(b) {
       const status = statusInfo(b);
       const profiles = safeArray(b.profili);
@@ -635,7 +648,12 @@
         .join("");
 
       const description = b.descrizione || b.requisiti || "Consulta la fonte ufficiale per i dettagli.";
-      const url = b.url || "#";
+      const url = safeUrl(b.url);
+      const pdf = safeUrl(b.urlPdf);
+      const apertura = parseDate(b.prossimaApertura);
+      const dataApertura = apertura && new Intl.DateTimeFormat("it-IT", {
+        dateStyle:"long", timeZone:"UTC"
+      }).format(apertura);
       const dotazione = b.dotazione || "Da verificare";
       const territory = b.territorio || "Regione Marche";
 
@@ -649,6 +667,7 @@
           <h3>${escapeHtml(b.nome || "Bando")}</h3>
 
           <p class="description">${escapeHtml(description)}</p>
+          ${b.requisiti && b.requisiti !== description ? `<details><summary>Requisiti</summary><p>${escapeHtml(b.requisiti)}</p></details>` : ""}
 
           <div class="meta-grid">
             <div class="meta-box">
@@ -665,13 +684,15 @@
 
           <div class="card-footer">
             <div class="deadline">
+              ${status.cls === "other" && dataApertura ? `Apertura <strong>${escapeHtml(dataApertura)}</strong><br>` : ""}
               Scadenza<br>
               <strong>${escapeHtml(formatDeadline(b))}</strong>
             </div>
 
-            <a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">
-              Fonte ufficiale ↗
-            </a>
+            <div class="resource-links">
+              ${url ? `<a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale ↗</a>` : ""}
+              ${pdf ? `<a href="${escapeHtml(pdf)}" target="_blank" rel="noopener noreferrer">Bando PDF ↗</a>` : ""}
+            </div>
           </div>
         </article>
       `;
@@ -696,10 +717,14 @@
       const sector = normalize($("sector").value);
       const entity = normalize($("entity").value);
       const sort = $("sort").value;
+      const territory = $("territory").value;
+      const status = $("statusFilter").value;
 
       let list = state.all.filter(b => {
-        // Non mostrare automaticamente i record esplicitamente scaduti/chiusi.
-        if (!isOpen(b)) return false;
+        const open = isOpen(b);
+        const upcoming = statusInfo(b).cls === "other";
+        if ((!open && !upcoming) || (status === "open" && !open) || (status === "other" && !upcoming)) return false;
+        if (territory && b.territorio !== territory) return false;
 
         const haystack = normalize([
           b.nome,
@@ -764,7 +789,9 @@
         uniqSorted(data.map(b => b.ente))
       );
 
-      ["search","profile","sector","entity","sort"].forEach(id => {
+      fillSelect($("territory"), uniqSorted(data.map(b => b.territorio)));
+
+      ["search","profile","sector","entity","sort","statusFilter","territory"].forEach(id => {
         $(id).addEventListener(id === "search" ? "input" : "change", applyFilters);
       });
 
@@ -774,6 +801,8 @@
         $("sector").value = "";
         $("entity").value = "";
         $("sort").value = "deadline";
+        $("statusFilter").value = "";
+        $("territory").value = "";
         applyFilters();
       });
     }
@@ -787,15 +816,14 @@
         const data = Array.isArray(raw) ? raw : (Array.isArray(raw.bandi) ? raw.bandi : []);
 
         state.all = data;
-        setupFilters(data);
+        setupFilters(data.filter(b => isOpen(b) || statusInfo(b).cls === "other"));
         applyFilters();
 
       } catch (err) {
         console.error(err);
         $("cards").innerHTML = `
           <div class="error">
-            Impossibile caricare <strong>bandi.json</strong>.<br>
-            Verifica che il file sia presente nella root del progetto.
+            Il catalogo è temporaneamente indisponibile. Ricarica la pagina per riprovare.
           </div>
         `;
         $("statVisible").textContent = "0";

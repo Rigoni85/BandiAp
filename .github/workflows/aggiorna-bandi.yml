@@ -10,12 +10,19 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: bandiap-catalogo-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   aggiorna-bandi:
 
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
 
     steps:
 
@@ -27,10 +34,20 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Installa estrattore PDF
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      - name: Verifica il motore
+        run: python -m unittest discover -s tests -v
+
       - name: Aggiorna database BandiAP
         run: python aggiorna_bandi.py
 
+      - name: Verifica catalogo aggiornato
+        run: python -c "from aggiorna_bandi import carica_database; carica_database()"
+
       - name: Verifica e salva eventuali modifiche
+        if: github.ref == 'refs/heads/main'
         run: |
           if [[ -n "$(git status --porcelain bandi.json)" ]]; then
             git config user.name "BandiAP Bot"
