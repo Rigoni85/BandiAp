@@ -1437,6 +1437,10 @@ def aggiorna_database(database, risultati):
                 esistente["stato"] = "CHIUSO"
     for bando in database:
         scadenza = data_obj(bando.get("scadenza"))
+        if bando.get("stato") in {"APERTO", "PROGRAMMATO"} and not territorio_applicabile(
+            bando["nome"], bando.get("beneficiari", ""), bando.get("territorio") or "Regione Marche",
+        ):
+            bando["stato"] = "FUORI_TERRITORIO"
         if bando.get("stato") in {"APERTO", "PROGRAMMATO"} and scadenza and scadenza < OGGI:
             bando["stato"] = "SCADUTO"
     database.sort(key=lambda b: (

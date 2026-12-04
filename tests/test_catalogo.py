@@ -51,6 +51,12 @@ class CatalogoTest(unittest.TestCase):
         risultato = self.avviso("", pdf="Scadenza per la presentazione delle domande: 20/12/2026")
         self.assertEqual(risultato["bando"]["scadenza"], "2026-12-20")
 
+    def test_catalogo_storico_con_gal_fuori_territorio(self):
+        record = self.avviso("Scadenza: 30/12/2026")["bando"]
+        record.update(nome="GAL Fermano Leader: avviso per famiglie", beneficiari="")
+        motore.aggiorna_database([record], [])
+        self.assertEqual(record["stato"], "FUORI_TERRITORIO")
+
     def test_scadenza_pdf_con_ora_e_data_in_punti(self):
         pdf = "Sottoscritto dal richiedente, ENTRO E NON OLTRE LE ORE 23:59 DEL GIORNO 16.11.2026"
         self.assertEqual(self.avviso("", pdf=pdf)["esito"], "SCADUTO")

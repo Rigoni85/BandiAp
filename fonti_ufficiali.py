@@ -19,6 +19,7 @@ FONTI = (
 )
 HOST_UFFICIALI = {
     "www.regione.marche.it", "static.regione.marche.it", "contenuti.regione.marche.it",
+    "bandi.regione.marche.it",
     "www.marche.camcom.it", "galpiceno.it", "www.galpiceno.it", "www.comune.ap.it",
     "www.invitalia.it", "www.gse.it", "assistenza.clienti.gse.it",
 }
