@@ -581,6 +581,12 @@
       if (status === "chiuso") return {label:"CHIUSO", cls:"closed"};
       if (status === "scaduto" || (days !== null && days < 0)) return {label:"SCADUTO", cls:"closed"};
       if (status === "sospeso") return {label:"SOSPESO", cls:"closed"};
+      if (status === "aperto" && b.tipoScadenza === "ESAURIMENTO_FONDI") {
+        const controllo = daysTo(b.ultimoControllo);
+        if (controllo !== null && controllo <= 0 && controllo >= -7) {
+          return {label:"A SPORTELLO", cls:"open"};
+        }
+      }
       if (days === null || !["aperto", "programmato"].includes(status)) {
         return {label:"DA VERIFICARE", cls:"unknown"};
       }

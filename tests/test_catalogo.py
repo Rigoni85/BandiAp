@@ -51,6 +51,16 @@ class CatalogoTest(unittest.TestCase):
         risultato = self.avviso("", pdf="Scadenza per la presentazione delle domande: 20/12/2026")
         self.assertEqual(risultato["bando"]["scadenza"], "2026-12-20")
 
+    def test_sportello_verificato(self):
+        testo = (
+            "Lazio, Umbria e Marche. 35 anni non ancora compiuti. "
+            "Nei limiti delle risorse finanziarie disponibili. Stato incentivo o strumento Attivo."
+        )
+        with patch.object(motore, "scarica", return_value=testo):
+            self.assertEqual(motore.controlla_autoimpiego()["bando"]["tipoScadenza"], "ESAURIMENTO_FONDI")
+        with patch.object(motore, "scarica", return_value=testo + " Sportello chiuso."):
+            self.assertEqual(motore.controlla_autoimpiego()["esito"], "CHIUSO")
+
     def test_pdf_reale(self):
         contenuto = b"BT /F1 14 Tf 50 700 Td (Scadenza: 20/12/2026) Tj ET"
         oggetti = [

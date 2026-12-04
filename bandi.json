@@ -205,5 +205,29 @@
     "fonteAutomatica": true,
     "versioneMotore": "10.8",
     "ultimoControllo": "2026-11-23"
+  },
+  {
+    "id": "0ad30f20a0c43ace",
+    "nome": "Autoimpiego Centro-Nord",
+    "ente": "Invitalia",
+    "stato": "APERTO",
+    "scadenza": "",
+    "tipoScadenza": "ESAURIMENTO_FONDI",
+    "scadenzaTesto": "Fino a esaurimento risorse",
+    "profili": [
+      "persona fisica",
+      "nuova"
+    ],
+    "settori": [
+      "lavoro e impresa"
+    ],
+    "beneficiarioTipo": "MISTO",
+    "territorio": "Centro-Nord, incluse le Marche",
+    "requisiti": "Giovani da 18 a 34 anni nelle condizioni lavorative previste dall’avviso.",
+    "dotazione": "219,6 milioni di euro per la misura",
+    "url": "https://www.invitalia.it/incentivi-e-strumenti/autoimpiego-centro-nord",
+    "fonteAutomatica": true,
+    "versioneMotore": "11.0",
+    "ultimoControllo": "2026-12-04"
   }
 ]

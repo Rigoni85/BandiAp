@@ -412,7 +412,6 @@ def chiusura_esplicita(testo):
         "risorse terminate",
         "risorse esaurite",
         "fondi esauriti",
-        "esaurimento delle risorse",
         "sospesa la possibilita di inviare nuove domande",
         "sospesa la presentazione delle domande",
         "non e piu possibile presentare",
@@ -1091,9 +1090,41 @@ def analizza_camera(link):
     return leggi_avviso(link["titolo"], link["url"], "Camera di Commercio delle Marche", "Regione Marche")
 
 
+AUTOIMPIEGO_URL = "https://www.invitalia.it/incentivi-e-strumenti/autoimpiego-centro-nord"
+
+
+def controlla_autoimpiego():
+    titolo = "Autoimpiego Centro-Nord"
+    esito = {"titolo": titolo, "url": AUTOIMPIEGO_URL, "ente": "Invitalia"}
+    try:
+        testo = normalizza(pulisci_html(scarica(AUTOIMPIEGO_URL)))
+    except (OSError, ValueError) as errore:
+        print(f"Fonte non raggiungibile {AUTOIMPIEGO_URL}: {errore}")
+        return dict(esito, esito="DA_VERIFICARE")
+    if chiusura_esplicita(testo):
+        return dict(esito, esito="CHIUSO")
+    if not all(s in testo for s in (
+        "stato incentivo o strumento attivo", "umbria e marche",
+        "nei limiti delle risorse finanziarie disponibili", "35 anni non ancora compiuti",
+    )):
+        return dict(esito, esito="DA_VERIFICARE")
+    return dict(esito, esito="PUBBLICABILE", bando={
+        "id": genera_id("Invitalia", AUTOIMPIEGO_URL),
+        "nome": titolo, "ente": "Invitalia", "stato": "APERTO", "scadenza": "",
+        "tipoScadenza": "ESAURIMENTO_FONDI",
+        "scadenzaTesto": "Fino a esaurimento risorse",
+        "profili": ["persona fisica", "nuova"], "settori": ["lavoro e impresa"],
+        "beneficiarioTipo": "MISTO", "territorio": "Centro-Nord, incluse le Marche",
+        "requisiti": "Giovani da 18 a 34 anni nelle condizioni lavorative previste dall’avviso.",
+        "dotazione": "219,6 milioni di euro per la misura",
+        "url": AUTOIMPIEGO_URL, "fonteAutomatica": True, "versioneMotore": VERSIONE,
+        "ultimoControllo": OGGI.isoformat(),
+    })
+
+
 def controlla_fonti_aggiuntive():
-    risultati = []
-    visti = set()
+    risultati = [controlla_autoimpiego()]
+    visti = {AUTOIMPIEGO_URL}
     for ente, elenco, territorio in FONTI:
         try:
             pagina = scarica(elenco)
