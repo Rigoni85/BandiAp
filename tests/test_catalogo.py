@@ -57,6 +57,16 @@ class CatalogoTest(unittest.TestCase):
         motore.aggiorna_database([record], [])
         self.assertEqual(record["stato"], "FUORI_TERRITORIO")
 
+    def test_avviso_comunale_locazione(self):
+        testo = (
+            "Possono presentare domanda di contributo i nuclei familiari conduttori di immobili "
+            "in possesso dei requisiti. Le domande dovranno essere presentate "
+            "entro le ore 12:00 del giorno 23/12/2026."
+        )
+        bando = self.avviso(testo, titolo="Contributo al canone di locazione")["bando"]
+        self.assertEqual(bando["beneficiarioTipo"], "PERSONA_FISICA")
+        self.assertEqual(bando["scadenzaTesto"], "23 dicembre 2026 alle 12:00")
+
     def test_scadenza_pdf_con_ora_e_data_in_punti(self):
         pdf = "Sottoscritto dal richiedente, ENTRO E NON OLTRE LE ORE 23:59 DEL GIORNO 16.11.2026"
         self.assertEqual(self.avviso("", pdf=pdf)["esito"], "SCADUTO")

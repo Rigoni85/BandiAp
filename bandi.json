@@ -229,5 +229,31 @@
     "fonteAutomatica": true,
     "versioneMotore": "11.0",
     "ultimoControllo": "2026-12-04"
+  },
+  {
+    "id": "10e07d5624bfa45b",
+    "idFonte": "",
+    "nome": "Contributo per il canone di locazione residenziale 2026",
+    "ente": "Comune di Ascoli Piceno",
+    "stato": "APERTO",
+    "scadenza": "2026-12-23",
+    "scadenzaTesto": "23 dicembre 2026 alle 12:00",
+    "prossimaApertura": "",
+    "profili": [
+      "persona fisica"
+    ],
+    "settori": [
+      "casa"
+    ],
+    "beneficiarioTipo": "PERSONA_FISICA",
+    "requisiti": "i nuclei familiari conduttori di immobili",
+    "dotazione": "Da verificare sulla fonte ufficiale",
+    "territorio": "Comune di Ascoli Piceno",
+    "url": "https://www.comune.ap.it/flex/cm/pages/ServeBLOB.php/L/IT/IDPagina/28816",
+    "urlPdf": "https://www.comune.ap.it/flex/cm/pages/ServeAttachment.php/L/IT/D/1%252F5%252F1%252FD.48f6f8c2f603f2daa48e/P/BLOB%3AID%3D28816/E/pdf?mode=download",
+    "fonteAutomatica": true,
+    "versioneMotore": "11.0",
+    "ultimoControllo": "2026-12-04",
+    "descrizione": "Contributo al canone 2026 per residenti ad Ascoli Piceno. Tra i requisiti: contratto registrato, canone mensile fino a 700 euro e ISEE fino a 8.876,40 euro, con riduzione del valore ISEE nei casi previsti dal bando."
   }
 ]

@@ -788,6 +788,7 @@ def classifica_settori(testo):
     risultato = []
 
     regole = {
+        "casa": ("canone di locazione", "locazione residenziale"),
         "commercio": (
             "commerc",
             "retail",
@@ -894,6 +895,13 @@ def valuta_avviso(titolo, url, ente, territorio, testo, pdf="", url_pdf="",
         if campo:
             requisiti = campo[1].strip()
             break
+    if not requisiti:
+        richiedenti = re.search(
+            r"possono presentare domanda di contributo (.{5,200}?)(?: in possesso|[.;:])",
+            testo or pdf, re.I,
+        )
+        if richiedenti:
+            requisiti = richiedenti[1].strip()
     territorio = territorio_applicabile(titolo, requisiti, territorio)
     if not territorio:
         return dict(esito, esito="FUORI_TERRITORIO")
@@ -929,6 +937,14 @@ def valuta_avviso(titolo, url, ente, territorio, testo, pdf="", url_pdf="",
         return dict(esito, esito="SCADUTO")
 
     categoria = classifica_beneficiario(titolo, requisiti)
+    orari = {
+        ora[1] for contenuto in (testo, pdf) for match in SCADENZA.finditer(contenuto)
+        if converti_data(match[1]) == scadenza
+        and (ora := re.search(r"ore (\d{1,2}:\d{2})", match[0], re.I))
+    }
+    scadenza_testo = formatta_data(scadenza)
+    if len(orari) == 1:
+        scadenza_testo += f" alle {next(iter(orari))}"
     if not requisiti:
         categoria = raffina_beneficiario_da_titolo(titolo, categoria)
     if not pubblicabile(categoria):
@@ -942,7 +958,7 @@ def valuta_avviso(titolo, url, ente, territorio, testo, pdf="", url_pdf="",
         "id": genera_id(ente, id_fonte or url),
         "idFonte": id_fonte,
         "nome": titolo, "ente": ente, "stato": stato,
-        "scadenza": scadenza, "scadenzaTesto": formatta_data(scadenza),
+        "scadenza": scadenza, "scadenzaTesto": scadenza_testo,
         "prossimaApertura": finestra["prossimaApertura"] if finestra else "",
         "profili": profili(categoria), "settori": classifica_settori(titolo + " " + requisiti),
         "beneficiarioTipo": categoria, "requisiti": requisiti or "Consultare la fonte ufficiale.",
@@ -1141,7 +1157,7 @@ def controlla_fonti_aggiuntive():
                 valido = "/incentivi-e-strumenti/" in urlparse(url).path
             else:
                 valido = bool(re.search(r"/IDPagina/\d+", url)) and bool(
-                    re.search(r"\b(avviso|contribut[oi]|voucher|bonus|bando)\b", titolo, re.I)
+                    re.search(r"\b(avviso pubblico|voucher|bonus|bando|contributi economici)\b", titolo, re.I)
                 )
             if valido and len(titolo) >= 20 and url not in visti:
                 candidati.setdefault(url, titolo)

@@ -9,7 +9,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 ASCOLI = "https://www.comune.ap.it/"
 FONTI = (
     ("Ambito Territoriale Sociale 22", ASCOLI + "flex/cm/pages/ServeBLOB.php/L/IT/IDPagina/12126", "ATS 22"),
-    ("Comune di Ascoli Piceno", ASCOLI, "Comune di Ascoli Piceno"),
+    ("Comune di Ascoli Piceno", ASCOLI + "flex/cm/pages/ServeBLOB.php/L/IT/IDPagina/6951", "Comune di Ascoli Piceno"),
     ("Invitalia", "https://www.invitalia.it/per-le-imprese/incentivi-e-strumenti", "Italia"),
     (
         "GSE",
