@@ -136,47 +136,29 @@ def scarica(url):
 # ============================================================
 
 def carica_database():
-
-    if not BANDI_FILE.exists():
-        return []
-
-    try:
-
-        with open(
-            BANDI_FILE,
-            "r",
-            encoding="utf-8",
-        ) as f:
-
-            dati = json.load(f)
-
-        if isinstance(dati, list):
-            return dati
-
-        if isinstance(dati, dict):
-            return dati.get("bandi", [])
-
-    except Exception as e:
-
-        print(f"Errore database: {e}")
-
-    return []
+    # Fail closed: never overwrite an unreadable database.
+    with BANDI_FILE.open("r", encoding="utf-8") as f:
+        dati = json.load(f)
+    if isinstance(dati, dict):
+        dati = dati.get("bandi")
+    if not isinstance(dati, list) or not all(isinstance(x, dict) for x in dati):
+        raise ValueError("Database non valido: aggiornamento annullato")
+    return dati
 
 
 def salva_database(database):
-
-    with open(
-        BANDI_FILE,
-        "w",
-        encoding="utf-8",
-    ) as f:
-
-        json.dump(
-            database,
-            f,
-            ensure_ascii=False,
-            indent=2,
-        )
+    import os
+    import tempfile
+    fd, nome = tempfile.mkstemp(dir=BANDI_FILE.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(database, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(nome, BANDI_FILE)
+    finally:
+        if os.path.exists(nome):
+            os.unlink(nome)
 
 
 # ============================================================
@@ -2001,9 +1983,8 @@ def main():
         f"Record iniziali: {len(database)}"
     )
 
-    database, eliminati = prepara_database(
-        database
-    )
+    # Preserve existing records until explicitly validated.
+    eliminati = 0
 
     print(
         "Automatici pre-V10 eliminati: "
@@ -2138,9 +2119,8 @@ def main():
     # DEDUPLICA MANUALI / AUTOMATICI
     # ----------------------------------------
 
-    duplicati_manuali = deduplica_manuali_automatici(
-        database
-    )
+    # Disable destructive fuzzy deduplication pending identity validation.
+    duplicati_manuali = 0
 
     print(
         "DUPLICATI MANUALI/AUTOMATICI ELIMINATI: "
@@ -2151,33 +2131,15 @@ def main():
     # AGGIORNA STATO RECORD V10 NON PIÙ APERTI
     # ----------------------------------------
 
-    pubblicati_ids = {
-        r["bando"]["id"]
-        for r in risultati
-        if r.get("esito") == "PUBBLICABILE"
-        and r.get("bando")
-    }
-
+    # Absence from a source is not proof of closure.
+    # A passed recorded deadline is enough to stop displaying APERTO.
     for bando in database:
-
-        if not (
-            bando.get("fonteAutomatica")
-            is True
-            and bando.get("versioneMotore")
-            == VERSIONE
-        ):
-            continue
-
-        if bando.get("id") not in pubblicati_ids:
-
-            if bando.get("stato") == "APERTO":
-
-                bando["stato"] = "SCADUTO"
-
-                print(
-                    "ARCHIVIATO: "
-                    f"{bando.get('nome')}"
-                )
+        scadenza = data_obj(bando.get("scadenza"))
+        if bando.get("stato") == "APERTO" and scadenza and scadenza < OGGI:
+            bando["stato"] = "SCADUTO"
+            print(f"SCADENZA TRASCORSA: {bando.get('nome')}")
+        elif bando.get("stato") == "APERTO" and not scadenza:
+            print(f"SCADENZA DA VERIFICARE: {bando.get('nome')}")
 
     # ----------------------------------------
     # ORDINA
