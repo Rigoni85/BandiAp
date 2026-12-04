@@ -141,7 +141,7 @@ def valida_database(dati):
         if (
             bando.get("id") is None or not identita or identita in visti
             or not url_ufficiale(bando["url"])
-            or (bando.get("urlPdf") and not url_ufficiale(bando["urlPdf"]))
+            or any(bando.get(c) and not url_ufficiale(bando[c]) for c in ("urlPdf", "urlVerifica"))
         ):
             raise ValueError(f"Identità o fonte non valida: {identita}")
         visti.add(identita)
@@ -1467,19 +1467,99 @@ def aggiorna_database(database, risultati):
     return dict(conteggi)
 
 
+def applica_revisioni(database, revisioni):
+    """Applica solo decisioni esplicite provenienti dalla coda nel repository."""
+    if not isinstance(revisioni, list):
+        raise ValueError("La coda di revisione deve essere una lista")
+    for voce in revisioni:
+        if voce["stato"] == "da_verificare":
+            continue
+        if voce["stato"] != "approvato":
+            raise ValueError("Stato di revisione sconosciuto")
+        verificato = data_obj(voce.get("verificatoIl"))
+        if not verificato or verificato > OGGI or not url_ufficiale(voce.get("urlEvidenza", "")):
+            raise ValueError("La revisione richiede una data valida e una fonte ufficiale")
+        nuovo = voce["bando"]
+        if not identita_url(nuovo.get("url", "")):
+            raise ValueError("La revisione richiede l’URL della scheda ufficiale")
+        precedente = trova_esistente(database, nuovo)
+        if voce["azione"] == "proroga":
+            nuova_data = data_obj(nuovo.get("scadenza"))
+            if not precedente or not nuova_data or not data_obj(precedente.get("scadenza")):
+                raise ValueError("Proroga senza una scheda e una scadenza corrispondenti")
+            data_corrente = data_obj(precedente["scadenza"])
+            if nuova_data < data_corrente:
+                continue
+            if nuova_data > data_corrente or precedente.get("stato") == "SCADUTO":
+                precedente.update(
+                    scadenza=nuova_data.isoformat(),
+                    scadenzaTesto=nuovo.get("scadenzaTesto") or formatta_data(nuova_data.isoformat()),
+                    stato="APERTO" if nuova_data >= OGGI else "SCADUTO",
+                    urlVerifica=voce["urlEvidenza"],
+                )
+            continue
+        if voce["azione"] != "scheda":
+            raise ValueError("Azione di revisione sconosciuta")
+        relativa = nuovo.get("tipoScadenza") == "RELATIVA"
+        scadenza = data_obj(nuovo.get("scadenza"))
+        if not (scadenza or (relativa and nuovo.get("scadenzaTesto"))):
+            raise ValueError("La scheda richiede una scadenza verificabile")
+        if not pubblicabile(nuovo.get("beneficiarioTipo")) or not territorio_applicabile(
+            nuovo["nome"], nuovo.get("requisiti", ""), nuovo["territorio"],
+        ):
+            raise ValueError("Beneficiario o territorio della scheda non ammesso")
+        bando = dict(
+            nuovo,
+            id=precedente["id"] if precedente else genera_id(nuovo["ente"], identita_url(nuovo["url"])),
+            stato="SCADUTO" if scadenza and scadenza < OGGI else "APERTO",
+            fonteAutomatica=False,
+            ultimoControllo=verificato.isoformat(),
+            urlVerifica=voce["urlEvidenza"],
+        )
+        if precedente is None:
+            database.append(bando)
+        else:
+            precedente.update(bando)
+
+
+def proponi_pdf(url):
+    from fonti_ufficiali import testo_pdf
+
+    testo = testo_pdf(scarica_risorsa(url, limite=8_000_000))
+    date = sorted({
+        data for match in SCADENZA.finditer(testo) if (data := converti_data(match[1]))
+    })
+    return {
+        "stato": "da_verificare",
+        "azione": "scheda",
+        "urlEvidenza": url,
+        "bando": {"urlPdf": url},
+        "dateRilevate": date,
+    }
+
+
 def main():
     import argparse
     from copy import deepcopy
 
     parser = argparse.ArgumentParser(description="Aggiorna il catalogo BandiAP")
     parser.add_argument("--dry-run", action="store_true", help="Controlla le fonti senza scrivere il catalogo")
+    parser.add_argument("--proponi-pdf", metavar="URL", help="Stampa una proposta da verificare")
+    parser.add_argument("--solo-revisioni", action="store_true", help="Elabora soltanto la coda editoriale")
     args = parser.parse_args()
+    if args.proponi_pdf:
+        print(json.dumps(proponi_pdf(args.proponi_pdf), ensure_ascii=False, indent=2))
+        return
+    with (BASE_DIR / "revisione_bandi.json").open(encoding="utf-8") as file:
+        revisioni = json.load(file)
     database = carica_database()
     iniziale = deepcopy(database)
     risultati = []
-    for controlla in (controlla_regione, controlla_camera, controlla_gal, controlla_fonti_aggiuntive):
-        risultati.extend(controlla())
+    if not args.solo_revisioni:
+        for controlla in (controlla_regione, controlla_camera, controlla_gal, controlla_fonti_aggiuntive):
+            risultati.extend(controlla())
     conteggi = aggiorna_database(database, risultati)
+    applica_revisioni(database, revisioni)
     valida_database(database)
     print(f"BandiAP {VERSIONE}: {len(iniziale)} → {len(database)} record; {conteggi}")
     if not args.dry_run and iniziale != database:

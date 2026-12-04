@@ -587,6 +587,12 @@
           return {label:"A SPORTELLO", cls:"open"};
         }
       }
+      if (status === "aperto" && b.tipoScadenza === "RELATIVA" && b.scadenzaTesto) {
+        const controllo = daysTo(b.ultimoControllo);
+        if (controllo !== null && controllo <= 0 && controllo >= -30) {
+          return {label:"TERMINE VARIABILE", cls:"open"};
+        }
+      }
       if (days === null || !["aperto", "programmato"].includes(status)) {
         return {label:"DA VERIFICARE", cls:"unknown"};
       }

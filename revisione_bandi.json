@@ -1,0 +1,21 @@
+[
+  {
+    "stato": "approvato",
+    "azione": "scheda",
+    "verificatoIl": "2026-12-04",
+    "urlEvidenza": "https://assistenza.clienti.gse.it/csm/it?id=faq&sys_id=0e45d0e8fb980f506244fc39aeefdcfd",
+    "bando": {
+      "nome": "Conto Termico 3.0 – accesso diretto",
+      "ente": "GSE",
+      "territorio": "Italia",
+      "url": "https://www.gse.it/servizi-per-te/efficienza-energetica/conto-termico-3-0",
+      "tipoScadenza": "RELATIVA",
+      "scadenzaTesto": "Di norma entro 90 giorni dalla conclusione dell’intervento",
+      "profili": ["persona fisica"],
+      "settori": ["casa", "energia"],
+      "beneficiarioTipo": "PERSONA_FISICA",
+      "requisiti": "Privati con interventi ammessi dal GSE. Verificare condizioni, modalità di accesso ed eventuali deroghe nelle regole applicative.",
+      "dotazione": "Incentivo variabile in base all’intervento"
+    }
+  }
+]

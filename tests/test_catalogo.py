@@ -132,6 +132,43 @@ class CatalogoTest(unittest.TestCase):
                     motore.salva_database([{"nome": "record incompleto"}])
             self.assertEqual(file.read_text(), '{"bandi": 42}')
 
+    def test_indisponibilita_fonte_preserva_record(self):
+        record = self.avviso("Scadenza: 30/12/2026")["bando"]
+        prima = copy.deepcopy(record)
+        with patch.object(motore, "scarica", side_effect=OSError("Fonte indisponibile")):
+            esito = motore.leggi_avviso(record["nome"], URL, ENTE, ENTE)
+        catalogo = [record]
+        motore.aggiorna_database(catalogo, [esito])
+        self.assertEqual(catalogo, [prima])
+
+    def test_proroga_verificata_conserva_identita_e_testo(self):
+        record = self.avviso("Scadenza: 30/11/2026")
+        self.assertEqual(record["esito"], "SCADUTO")
+        bando = self.avviso("Scadenza: 30/12/2026")["bando"]
+        bando.update(stato="SCADUTO", fonteAutomatica=False, descrizione="Testo editoriale")
+        catalogo = [bando]
+        proroga = {
+            "stato": "approvato", "azione": "proroga",
+            "verificatoIl": "2026-12-04", "urlEvidenza": URL,
+            "bando": {"url": URL, "scadenza": "2027-01-15"},
+        }
+        motore.applica_revisioni(catalogo, [proroga])
+        motore.applica_revisioni(catalogo, [proroga])
+        self.assertEqual(len(catalogo), 1)
+        self.assertEqual(bando["scadenza"], "2027-01-15")
+        self.assertEqual(bando["stato"], "APERTO")
+        self.assertEqual(bando["descrizione"], "Testo editoriale")
+
+    def test_proposta_pdf_richiede_approvazione(self):
+        with patch.object(motore, "scarica_risorsa", return_value=b"%PDF-"), patch(
+            "fonti_ufficiali.testo_pdf", return_value="Scadenza: 23/12/2026",
+        ):
+            proposta = motore.proponi_pdf(URL)
+        self.assertEqual(proposta["dateRilevate"], ["2026-12-23"])
+        catalogo = []
+        motore.applica_revisioni(catalogo, [proposta])
+        self.assertEqual(catalogo, [])
+
     def test_url_ufficiali(self):
         self.assertTrue(url_ufficiale(URL))
         self.assertFalse(url_ufficiale("https://www.regione.marche.it.example.com/bando.pdf"))
