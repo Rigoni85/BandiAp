@@ -462,6 +462,8 @@ def classifica_beneficiario(
             "unioni di comuni",
             "egato",
             "enti locali",
+            "ambiti territoriali sociali",
+            "consorzio di bonifica",
         )
     ):
         return "ENTE_PUBBLICO"
@@ -887,8 +889,8 @@ def valuta_avviso(titolo, url, ente, territorio, testo, pdf="", url_pdf="",
     for contenuto in (testo, pdf):
         campo = re.search(
             r"(?:soggetti ammessi beneficiari|beneficiari|destinatari|a chi si rivolge)"
-            r"\s*[:|]\s*(.{5,600}?)(?=\s+(?:note|scadenza|allegati|contatto|"
-            r"requisiti|articolo|dotazione|modalità)\s*[:|]|$)", contenuto, re.I,
+            r"\s*[:|]+\s*((?:(?!\s+(?:note|scadenza|allegati|contatto|"
+            r"requisiti|articolo|dotazione|modalità)\s*[:|]).){5,600})", contenuto, re.I,
         )
         if campo:
             requisiti = campo[1].strip()
@@ -927,7 +929,9 @@ def valuta_avviso(titolo, url, ente, territorio, testo, pdf="", url_pdf="",
     if data_obj(scadenza) < OGGI:
         return dict(esito, esito="SCADUTO")
 
-    categoria = raffina_beneficiario_da_titolo(titolo, classifica_beneficiario(titolo, requisiti))
+    categoria = classifica_beneficiario(titolo, requisiti)
+    if not requisiti:
+        categoria = raffina_beneficiario_da_titolo(titolo, categoria)
     if not pubblicabile(categoria):
         return dict(esito, esito="ESCLUSO", categoria=categoria)
     dotazione = re.search(

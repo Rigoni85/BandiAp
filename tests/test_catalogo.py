@@ -43,6 +43,10 @@ class CatalogoTest(unittest.TestCase):
         self.assertEqual(self.avviso("Scadenza: 30/12/2026", "Voucher generico")["esito"], "ESCLUSO")
         self.assertEqual(self.avviso("Scadenza: 30/12/2026", "Bando per le PMI")["bando"]["beneficiarioTipo"], "IMPRESA")
 
+    def test_beneficiario_diretto_prevale_sul_titolo(self):
+        testo = "Soggetti ammessi beneficiari: Ambiti Territoriali Sociali delle Marche Scadenza: 30/12/2026"
+        self.assertEqual(self.avviso(testo)["esito"], "ESCLUSO")
+
     def test_pdf_con_scadenza(self):
         risultato = self.avviso("", pdf="Scadenza per la presentazione delle domande: 20/12/2026")
         self.assertEqual(risultato["bando"]["scadenza"], "2026-12-20")
