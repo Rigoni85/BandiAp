@@ -1,9 +1,159 @@
 [
   {
+    "id": "22075fca8505d991",
+    "idFonte": "",
+    "nome": "Avviso pubblico rivolto a soggetti del Terzo Settore per la co-progettazione e co-gestione in partnership con l'ambito territoriale sociale XXII per la realizzazione del \"Centro per la famiglia\" e del \"Centro affido\"",
+    "ente": "Comune di Ascoli Piceno",
+    "stato": "APERTO",
+    "scadenza": "2026-12-09",
+    "scadenzaTesto": "9 dicembre 2026 alle 12:00",
+    "prossimaApertura": "",
+    "profili": [
+      "persona fisica"
+    ],
+    "settori": [
+      "altro"
+    ],
+    "beneficiarioTipo": "PERSONA_FISICA",
+    "requisiti": "• nuclei familiari con figli/e dai 0-17 anni residenti nel territorio dell’Ambito Territoriale Sociale XXII interessati a percorsi di informazione, ascolto, orientamento e sostegno; • genitori e figure genitoriali con particolare attenzione alle donne in gravidanza e alle famiglie con i bambini/e nei primi mille giorni di vita; • preadolescenti e adolescenti di età compresa tra gli 11 e i 18 anni, che necessitano di interventi di ascolto, supporto educativo e psicologico: • famiglie in condizioni di vulnerabilità sociale, economico o relazionale, che necessitano di accompagnamento e sostegno;",
+    "dotazione": "Da verificare sulla fonte ufficiale",
+    "territorio": "Comune di Ascoli Piceno",
+    "url": "https://www.comune.ap.it/flex/cm/pages/ServeBLOB.php/L/IT/IDPagina/28780",
+    "urlPdf": "https://www.comune.ap.it/flex/cm/pages/ServeAttachment.php/L/IT/D/1%252F9%252Ff%252FD.8e8acf9343ff86df8ada/P/BLOB%3AID%3D28780/E/pdf?mode=download",
+    "fonteAutomatica": true,
+    "versioneMotore": "11.0",
+    "ultimoControllo": "2026-12-05"
+  },
+  {
+    "id": "10e07d5624bfa45b",
+    "idFonte": "",
+    "nome": "Bando per l’erogazione di contributi comunali a sostegno del canone di locazione residenziale per l'anno 2026",
+    "ente": "Comune di Ascoli Piceno",
+    "stato": "APERTO",
+    "scadenza": "2026-12-23",
+    "scadenzaTesto": "23 dicembre 2026 alle 12:00",
+    "prossimaApertura": "",
+    "profili": [
+      "persona fisica"
+    ],
+    "settori": [
+      "casa"
+    ],
+    "beneficiarioTipo": "PERSONA_FISICA",
+    "requisiti": "i nuclei familiari conduttori di immobili",
+    "dotazione": "Da verificare sulla fonte ufficiale",
+    "territorio": "Comune di Ascoli Piceno",
+    "url": "https://www.comune.ap.it/flex/cm/pages/ServeBLOB.php/L/IT/IDPagina/28816",
+    "urlPdf": "https://www.comune.ap.it/flex/cm/pages/ServeAttachment.php/L/IT/D/1%252F5%252F1%252FD.48f6f8c2f603f2daa48e/P/BLOB%3AID%3D28816/E/pdf?mode=download",
+    "fonteAutomatica": true,
+    "versioneMotore": "11.0",
+    "ultimoControllo": "2026-12-05",
+    "descrizione": "Contributo al canone 2026 per residenti ad Ascoli Piceno. Tra i requisiti: contratto registrato, canone mensile fino a 700 euro e ISEE fino a 8.876,40 euro, con riduzione del valore ISEE nei casi previsti dal bando."
+  },
+  {
+    "id": "0ad30f20a0c43ace",
+    "nome": "Autoimpiego Centro-Nord",
+    "ente": "Invitalia",
+    "stato": "APERTO",
+    "scadenza": "",
+    "tipoScadenza": "ESAURIMENTO_FONDI",
+    "scadenzaTesto": "Fino a esaurimento risorse",
+    "profili": [
+      "persona fisica",
+      "nuova"
+    ],
+    "settori": [
+      "lavoro e impresa"
+    ],
+    "beneficiarioTipo": "MISTO",
+    "territorio": "Centro-Nord, incluse le Marche",
+    "requisiti": "Giovani da 18 a 34 anni nelle condizioni lavorative previste dall’avviso.",
+    "dotazione": "219,6 milioni di euro per la misura",
+    "url": "https://www.invitalia.it/incentivi-e-strumenti/autoimpiego-centro-nord",
+    "fonteAutomatica": true,
+    "versioneMotore": "11.0",
+    "ultimoControllo": "2026-12-05"
+  },
+  {
+    "nome": "Conto Termico 3.0 – accesso diretto",
+    "ente": "GSE",
+    "territorio": "Italia",
+    "url": "https://www.gse.it/servizi-per-te/efficienza-energetica/conto-termico-3-0",
+    "tipoScadenza": "RELATIVA",
+    "scadenzaTesto": "Di norma entro 90 giorni dalla conclusione dell’intervento",
+    "profili": [
+      "persona fisica"
+    ],
+    "settori": [
+      "casa",
+      "energia"
+    ],
+    "beneficiarioTipo": "PERSONA_FISICA",
+    "requisiti": "Privati con interventi ammessi dal GSE. Verificare condizioni, modalità di accesso ed eventuali deroghe nelle regole applicative.",
+    "dotazione": "Incentivo variabile in base all’intervento",
+    "id": "1dc914be3bc05fc5",
+    "stato": "APERTO",
+    "fonteAutomatica": false,
+    "ultimoControllo": "2026-12-04",
+    "urlVerifica": "https://assistenza.clienti.gse.it/csm/it?id=faq&sys_id=0e45d0e8fb980f506244fc39aeefdcfd"
+  },
+  {
+    "id": "354cfcf800e446b6",
+    "idFonte": "26359",
+    "nome": "Reg. (UE) 2024/3118; DGR 1365 del 11/08/2025. Approvazione terzo bando per contributo una tantum in «de minimis» agli allevatori per acquisto vaccini e repellenti per gli insetti vettori per la prevenzione dalla Febbre Catarrale degli ovini (Blue Tongue) anno 2026 nell’intero territorio della Regione Marche. Importo totale €. 130.000,00, capitoli 2160110411 e 2160110422, bilancio 2026/2028 annualità 2026.",
+    "ente": "Regione Marche",
+    "stato": "SCADUTO",
+    "scadenza": "2026-10-13",
+    "scadenzaTesto": "13 ottobre 2026",
+    "profili": [
+      "agricola"
+    ],
+    "settori": [
+      "agricoltura"
+    ],
+    "beneficiarioTipo": "AGRICOLTURA",
+    "beneficiari": "",
+    "descrizione": "Bando presente nell'elenco ufficiale dei bandi attivi della Regione Marche.",
+    "requisiti": "Consultare la scheda ufficiale del bando.",
+    "dotazione": "Verificare sulla fonte ufficiale",
+    "territorio": "Regione Marche",
+    "url": "https://www.regione.marche.it/Entra-in-Regione/Bandi-e-opportunita/Bandi-attivi/p/1/t/112?idb=26359",
+    "fonteAutomatica": true,
+    "versioneMotore": "10.8",
+    "ultimoControllo": "2026-10-13"
+  },
+  {
+    "id": "be576889afc87eac",
+    "idFonte": "28602",
+    "nome": "GAL Colli Esini San Vicino - Reg. (UE) 2021/2115 – Complemento regionale per lo Sviluppo Rurale 2023–2027 del Piano Strategico nazionale della PAC 2023–2027 della Regione Marche (CSR) – Intervento SRD14 – azione a) “Aiuti alle imprese turistiche ed alle imprese di vendita di prodotti tipici per il miglioramento e l’accessibilità delle strutture”",
+    "ente": "Regione Marche",
+    "stato": "SCADUTO",
+    "scadenza": "2026-10-16",
+    "scadenzaTesto": "16 ottobre 2026",
+    "profili": [
+      "micro",
+      "piccola",
+      "media"
+    ],
+    "settori": [
+      "agricoltura"
+    ],
+    "beneficiarioTipo": "IMPRESA",
+    "beneficiari": "",
+    "descrizione": "Bando presente nell'elenco ufficiale dei bandi attivi della Regione Marche.",
+    "requisiti": "Consultare la scheda ufficiale del bando.",
+    "dotazione": "Verificare sulla fonte ufficiale",
+    "territorio": "Regione Marche",
+    "url": "https://www.regione.marche.it/Entra-in-Regione/Bandi-e-opportunita/Bandi-attivi/p/1/t/112?idb=28602",
+    "fonteAutomatica": true,
+    "versioneMotore": "10.8",
+    "ultimoControllo": "2026-10-16"
+  },
+  {
     "id": 1,
     "nome": "Marche per le imprese – Creazione nuove imprese Over 36",
     "ente": "Regione Marche",
-    "stato": "APERTO",
+    "stato": "SCADUTO",
     "scadenza": "2026-10-16",
     "scadenzaTesto": "16 ottobre 2026 – prima finestra",
     "profili": [
@@ -29,7 +179,7 @@
     "id": 2,
     "nome": "GAL Piceno – Smart Villages e inclusione sociale ed economica",
     "ente": "GAL Piceno",
-    "stato": "APERTO",
+    "stato": "SCADUTO",
     "scadenza": "2026-10-30",
     "scadenzaTesto": "30 ottobre 2026",
     "profili": [
@@ -51,7 +201,7 @@
     "id": 4,
     "nome": "FEAMPA – Acquacoltura sostenibile 2026",
     "ente": "Regione Marche",
-    "stato": "APERTO",
+    "stato": "SCADUTO",
     "scadenza": "2026-11-16",
     "scadenzaTesto": "16 novembre 2026",
     "profili": [
@@ -68,6 +218,33 @@
     "dotazione": "Verificare nel bando",
     "territorio": "Regione Marche",
     "url": "https://static.regione.marche.it/entra-in-regione/bandi?idb=28639"
+  },
+  {
+    "id": "4a8872491b21869d",
+    "idFonte": "28696",
+    "nome": "Intervento Multileva 3.1 sostegno alle famiglie - Programma Nazionale “Giovani, Donne e Lavoro” (PN GDL) FSE+ 2021-2027- Priorità 2 – Obiettivo specifico ESO 4.3 - Attuazione D.G.R. n. 888 del 13/07/2026 - Progetto “Voucher di cura residenzialità per la conciliazione tempi di vita, cura e lavoro - Donne in equilibrio: tempi di vita, di cura e di lavoro” - anno 2026 - Approvazione avviso pubblico",
+    "ente": "Regione Marche",
+    "stato": "SCADUTO",
+    "scadenza": "2026-11-23",
+    "scadenzaTesto": "23 novembre 2026",
+    "profili": [
+      "micro",
+      "piccola",
+      "media"
+    ],
+    "settori": [
+      "altro"
+    ],
+    "beneficiarioTipo": "IMPRESA",
+    "beneficiari": "",
+    "descrizione": "Bando presente nell'elenco ufficiale dei bandi attivi della Regione Marche.",
+    "requisiti": "Consultare la scheda ufficiale del bando.",
+    "dotazione": "Verificare sulla fonte ufficiale",
+    "territorio": "Regione Marche",
+    "url": "https://www.regione.marche.it/Entra-in-Regione/Bandi-e-opportunita/Bandi-attivi/p/1/t/112?idb=28696",
+    "fonteAutomatica": true,
+    "versioneMotore": "10.8",
+    "ultimoControllo": "2026-11-23"
   },
   {
     "id": "aaeadfb87efc2970",
@@ -126,157 +303,5 @@
     "fonteAutomatica": true,
     "versioneMotore": "10.8",
     "ultimoControllo": "2026-12-04"
-  },
-  {
-    "id": "354cfcf800e446b6",
-    "idFonte": "26359",
-    "nome": "Reg. (UE) 2024/3118; DGR 1365 del 11/08/2025. Approvazione terzo bando per contributo una tantum in «de minimis» agli allevatori per acquisto vaccini e repellenti per gli insetti vettori per la prevenzione dalla Febbre Catarrale degli ovini (Blue Tongue) anno 2026 nell’intero territorio della Regione Marche. Importo totale €. 130.000,00, capitoli 2160110411 e 2160110422, bilancio 2026/2028 annualità 2026.",
-    "ente": "Regione Marche",
-    "stato": "SCADUTO",
-    "scadenza": "2026-10-13",
-    "scadenzaTesto": "13 ottobre 2026",
-    "profili": [
-      "agricola"
-    ],
-    "settori": [
-      "agricoltura"
-    ],
-    "beneficiarioTipo": "AGRICOLTURA",
-    "beneficiari": "",
-    "descrizione": "Bando presente nell'elenco ufficiale dei bandi attivi della Regione Marche.",
-    "requisiti": "Consultare la scheda ufficiale del bando.",
-    "dotazione": "Verificare sulla fonte ufficiale",
-    "territorio": "Regione Marche",
-    "url": "https://www.regione.marche.it/Entra-in-Regione/Bandi-e-opportunita/Bandi-attivi/p/1/t/112?idb=26359",
-    "fonteAutomatica": true,
-    "versioneMotore": "10.8",
-    "ultimoControllo": "2026-10-13"
-  },
-  {
-    "id": "be576889afc87eac",
-    "idFonte": "28602",
-    "nome": "GAL Colli Esini San Vicino - Reg. (UE) 2021/2115 – Complemento regionale per lo Sviluppo Rurale 2023–2027 del Piano Strategico nazionale della PAC 2023–2027 della Regione Marche (CSR) – Intervento SRD14 – azione a) “Aiuti alle imprese turistiche ed alle imprese di vendita di prodotti tipici per il miglioramento e l’accessibilità delle strutture”",
-    "ente": "Regione Marche",
-    "stato": "SCADUTO",
-    "scadenza": "2026-10-16",
-    "scadenzaTesto": "16 ottobre 2026",
-    "profili": [
-      "micro",
-      "piccola",
-      "media"
-    ],
-    "settori": [
-      "agricoltura"
-    ],
-    "beneficiarioTipo": "IMPRESA",
-    "beneficiari": "",
-    "descrizione": "Bando presente nell'elenco ufficiale dei bandi attivi della Regione Marche.",
-    "requisiti": "Consultare la scheda ufficiale del bando.",
-    "dotazione": "Verificare sulla fonte ufficiale",
-    "territorio": "Regione Marche",
-    "url": "https://www.regione.marche.it/Entra-in-Regione/Bandi-e-opportunita/Bandi-attivi/p/1/t/112?idb=28602",
-    "fonteAutomatica": true,
-    "versioneMotore": "10.8",
-    "ultimoControllo": "2026-10-16"
-  },
-  {
-    "id": "4a8872491b21869d",
-    "idFonte": "28696",
-    "nome": "Intervento Multileva 3.1 sostegno alle famiglie - Programma Nazionale “Giovani, Donne e Lavoro” (PN GDL) FSE+ 2021-2027- Priorità 2 – Obiettivo specifico ESO 4.3 - Attuazione D.G.R. n. 888 del 13/07/2026 - Progetto “Voucher di cura residenzialità per la conciliazione tempi di vita, cura e lavoro - Donne in equilibrio: tempi di vita, di cura e di lavoro” - anno 2026 - Approvazione avviso pubblico",
-    "ente": "Regione Marche",
-    "stato": "SCADUTO",
-    "scadenza": "2026-11-23",
-    "scadenzaTesto": "23 novembre 2026",
-    "profili": [
-      "micro",
-      "piccola",
-      "media"
-    ],
-    "settori": [
-      "altro"
-    ],
-    "beneficiarioTipo": "IMPRESA",
-    "beneficiari": "",
-    "descrizione": "Bando presente nell'elenco ufficiale dei bandi attivi della Regione Marche.",
-    "requisiti": "Consultare la scheda ufficiale del bando.",
-    "dotazione": "Verificare sulla fonte ufficiale",
-    "territorio": "Regione Marche",
-    "url": "https://www.regione.marche.it/Entra-in-Regione/Bandi-e-opportunita/Bandi-attivi/p/1/t/112?idb=28696",
-    "fonteAutomatica": true,
-    "versioneMotore": "10.8",
-    "ultimoControllo": "2026-11-23"
-  },
-  {
-    "id": "0ad30f20a0c43ace",
-    "nome": "Autoimpiego Centro-Nord",
-    "ente": "Invitalia",
-    "stato": "APERTO",
-    "scadenza": "",
-    "tipoScadenza": "ESAURIMENTO_FONDI",
-    "scadenzaTesto": "Fino a esaurimento risorse",
-    "profili": [
-      "persona fisica",
-      "nuova"
-    ],
-    "settori": [
-      "lavoro e impresa"
-    ],
-    "beneficiarioTipo": "MISTO",
-    "territorio": "Centro-Nord, incluse le Marche",
-    "requisiti": "Giovani da 18 a 34 anni nelle condizioni lavorative previste dall’avviso.",
-    "dotazione": "219,6 milioni di euro per la misura",
-    "url": "https://www.invitalia.it/incentivi-e-strumenti/autoimpiego-centro-nord",
-    "fonteAutomatica": true,
-    "versioneMotore": "11.0",
-    "ultimoControllo": "2026-12-04"
-  },
-  {
-    "id": "10e07d5624bfa45b",
-    "idFonte": "",
-    "nome": "Contributo per il canone di locazione residenziale 2026",
-    "ente": "Comune di Ascoli Piceno",
-    "stato": "APERTO",
-    "scadenza": "2026-12-23",
-    "scadenzaTesto": "23 dicembre 2026 alle 12:00",
-    "prossimaApertura": "",
-    "profili": [
-      "persona fisica"
-    ],
-    "settori": [
-      "casa"
-    ],
-    "beneficiarioTipo": "PERSONA_FISICA",
-    "requisiti": "i nuclei familiari conduttori di immobili",
-    "dotazione": "Da verificare sulla fonte ufficiale",
-    "territorio": "Comune di Ascoli Piceno",
-    "url": "https://www.comune.ap.it/flex/cm/pages/ServeBLOB.php/L/IT/IDPagina/28816",
-    "urlPdf": "https://www.comune.ap.it/flex/cm/pages/ServeAttachment.php/L/IT/D/1%252F5%252F1%252FD.48f6f8c2f603f2daa48e/P/BLOB%3AID%3D28816/E/pdf?mode=download",
-    "fonteAutomatica": true,
-    "versioneMotore": "11.0",
-    "ultimoControllo": "2026-12-04",
-    "descrizione": "Contributo al canone 2026 per residenti ad Ascoli Piceno. Tra i requisiti: contratto registrato, canone mensile fino a 700 euro e ISEE fino a 8.876,40 euro, con riduzione del valore ISEE nei casi previsti dal bando."
-  },
-  {
-    "nome": "Conto Termico 3.0 – accesso diretto",
-    "ente": "GSE",
-    "territorio": "Italia",
-    "url": "https://www.gse.it/servizi-per-te/efficienza-energetica/conto-termico-3-0",
-    "tipoScadenza": "RELATIVA",
-    "scadenzaTesto": "Di norma entro 90 giorni dalla conclusione dell’intervento",
-    "profili": [
-      "persona fisica"
-    ],
-    "settori": [
-      "casa",
-      "energia"
-    ],
-    "beneficiarioTipo": "PERSONA_FISICA",
-    "requisiti": "Privati con interventi ammessi dal GSE. Verificare condizioni, modalità di accesso ed eventuali deroghe nelle regole applicative.",
-    "dotazione": "Incentivo variabile in base all’intervento",
-    "id": "1dc914be3bc05fc5",
-    "stato": "APERTO",
-    "fonteAutomatica": false,
-    "ultimoControllo": "2026-12-04",
-    "urlVerifica": "https://assistenza.clienti.gse.it/csm/it?id=faq&sys_id=0e45d0e8fb980f506244fc39aeefdcfd"
   }
 ]
