@@ -10,6 +10,7 @@ ASCOLI = "https://www.comune.ap.it/"
 FONTI = (
     ("Ambito Territoriale Sociale 22", ASCOLI + "flex/cm/pages/ServeBLOB.php/L/IT/IDPagina/12126", "ATS 22"),
     ("Comune di Ascoli Piceno", ASCOLI + "flex/cm/pages/ServeBLOB.php/L/IT/IDPagina/6951", "Comune di Ascoli Piceno"),
+    ("Provincia di Ascoli Piceno", "https://www.provincia.ap.it/it/news?type=3", "Provincia di Ascoli Piceno"),
     ("Invitalia", "https://www.invitalia.it/per-le-imprese/incentivi-e-strumenti", "Italia"),
     (
         "GSE",
@@ -21,7 +22,7 @@ HOST_UFFICIALI = {
     "www.regione.marche.it", "static.regione.marche.it", "contenuti.regione.marche.it",
     "bandi.regione.marche.it",
     "www.marche.camcom.it", "galpiceno.it", "www.galpiceno.it", "www.comune.ap.it",
-    "www.invitalia.it", "www.gse.it", "assistenza.clienti.gse.it",
+    "www.provincia.ap.it", "www.invitalia.it", "www.gse.it", "assistenza.clienti.gse.it",
 }
 LINK = re.compile(r'<a\b[^>]*\bhref=["\']([^"\']+)["\'][^>]*>(.*?)</a>', re.I | re.S)
 
@@ -37,7 +38,7 @@ def url_ufficiale(url):
 class RedirectUfficiale(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if not url_ufficiale(newurl):
-            raise ValueError("Reindirizzamento fuori dalle fonti ufficiali")
+            raise ValueError(f"Reindirizzamento fuori dalle fonti ufficiali ({urlsplit(newurl).hostname})")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 

@@ -51,6 +51,30 @@ class CatalogoTest(unittest.TestCase):
         risultato = self.avviso("", pdf="Scadenza per la presentazione delle domande: 20/12/2026")
         self.assertEqual(risultato["bando"]["scadenza"], "2026-12-20")
 
+    def test_scadenza_pdf_in_conflitto_con_pagina_o_elenco(self):
+        pdf = "Scadenza: 20/12/2026"
+        self.assertEqual(self.avviso("Scadenza: 15/12/2026", pdf=pdf)["esito"], "DA_VERIFICARE")
+        esito = motore.valuta_avviso(
+            "Contributi per famiglie", URL, ENTE, ENTE, "", pdf, scadenza_elenco="2026-12-15",
+        )
+        self.assertEqual(esito["esito"], "DA_VERIFICARE")
+
+    def test_sospensione_delle_domande_nel_pdf(self):
+        esito = self.avviso("Scadenza: 20/12/2026", pdf="Sospesa la presentazione delle domande")
+        self.assertEqual(esito["esito"], "CHIUSO")
+
+    def test_avvisi_provinciali_da_elenco_ufficiale(self):
+        ente = "Provincia di Ascoli Piceno"
+        base = "https://www.provincia.ap.it/it/news?type=3"
+        scheda = "https://www.provincia.ap.it/it/news/contributo-famiglie"
+        pagina = '<a href="/it/news/contributo-famiglie">Contributo per famiglie</a>'
+        with patch.object(motore, "FONTI", [(ente, base, ente)]), \
+                patch.object(motore, "controlla_autoimpiego", return_value={}), \
+                patch.object(motore, "scarica", side_effect=[pagina, "Scadenza: 20/12/2026"]):
+            risultati = motore.controlla_fonti_aggiuntive()
+        self.assertEqual(risultati[1]["bando"]["url"], scheda)
+        self.assertEqual(risultati[1]["bando"]["territorio"], ente)
+
     def test_pdf_alternativo_quando_il_primo_allegato_non_e_leggibile(self):
         pagina = '<a href="/primo.pdf">Bando</a><a href="/secondo.pdf">Avviso</a>'
         with patch("fonti_ufficiali.scarica_risorsa", side_effect=[b"HTML", b"%PDF-"]), \

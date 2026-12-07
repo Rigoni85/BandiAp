@@ -898,17 +898,17 @@ def valuta_avviso(titolo, url, ente, territorio, testo, pdf="", url_pdf="",
     if not requisiti:
         richiedenti = re.search(
             r"possono presentare domanda di contributo (.{5,200}?)(?: in possesso|[.;:])",
-            testo or pdf, re.I,
+            testo + " " + pdf, re.I,
         )
         if richiedenti:
             requisiti = richiedenti[1].strip()
     territorio = territorio_applicabile(titolo, requisiti, territorio)
     if not territorio:
         return dict(esito, esito="FUORI_TERRITORIO")
-    if chiusura_esplicita(testo):
+    if chiusura_esplicita(testo) or chiusura_esplicita(pdf):
         return dict(esito, esito="CHIUSO")
     if territorio == "Italia":
-        ambito = normalizza(titolo + " " + requisiti + " " + testo[:12000])
+        ambito = normalizza(titolo + " " + requisiti + " " + testo[:12000] + " " + pdf[:12000])
         if not re.search(r"\b(tutta italia|tutto il territorio nazionale|sull intero territorio nazionale|marche|ascoli piceno)\b", ambito):
             return dict(esito, esito="DA_VERIFICARE")
     # Una finestra deve riguardare le domande, non il periodo delle spese.
@@ -925,11 +925,15 @@ def valuta_avviso(titolo, url, ente, territorio, testo, pdf="", url_pdf="",
         scadenza = finestra["scadenza"]
     elif len(date_testo) == 1 and not finestra:
         scadenza = next(iter(date_testo))
-    elif not date_testo and scadenza_elenco and not finestra:
-        scadenza = scadenza_elenco
     elif not date_testo and len(date_pdf) == 1 and not finestra:
         scadenza = next(iter(date_pdf))
+    elif not date_testo and not date_pdf and scadenza_elenco and not finestra:
+        scadenza = scadenza_elenco
     else:
+        return dict(esito, esito="DA_VERIFICARE")
+    if date_pdf and date_pdf != {scadenza}:
+        return dict(esito, esito="DA_VERIFICARE")
+    if not date_testo and scadenza_elenco and scadenza_elenco != scadenza:
         return dict(esito, esito="DA_VERIFICARE")
     if not data_obj(scadenza):
         return dict(esito, esito="DA_VERIFICARE")
@@ -999,6 +1003,7 @@ def controlla_regione():
 
     visti = set()
     candidati = []
+    pagine_lette = 0
 
     for url_lista in urls:
 
@@ -1009,6 +1014,7 @@ def controlla_regione():
             print(f"Errore pagina Regione {url_lista}: {e}")
             continue
 
+        pagine_lette += 1
         testo = pulisci_html(html)
 
         # Ciascun record contiene:
@@ -1043,6 +1049,8 @@ def controlla_regione():
                 }
             )
 
+    if not pagine_lette:
+        print("::warning::Regione Marche indisponibile: verifica regionale non eseguita")
     print(f"Bandi Regione letti da elenco: {len(candidati)}")
 
     for item in candidati:
@@ -1156,9 +1164,14 @@ def controlla_fonti_aggiuntive():
             if ente == "Invitalia":
                 valido = "/incentivi-e-strumenti/" in urlparse(url).path
             else:
-                valido = bool(re.search(r"/IDPagina/\d+", url)) and bool(
-                    re.search(r"\b(avviso pubblico|voucher|bonus|bando|contributi economici)\b", titolo, re.I)
-                )
+                percorso = urlparse(url).path
+                if ente == "Provincia di Ascoli Piceno":
+                    scheda = percorso.startswith("/it/news/")
+                else:
+                    scheda = bool(re.search(r"/IDPagina/\d+", percorso))
+                valido = scheda and bool(re.search(
+                    r"\b(avviso pubblico|voucher|bonus|bando|contribut[oi]|agevolazion[ei])\b", titolo, re.I
+                ))
             if valido and len(titolo) >= 20 and url not in visti:
                 candidati.setdefault(url, titolo)
         print(f"{ente}: {len(candidati)} schede candidate")
@@ -1556,8 +1569,13 @@ def main():
     iniziale = deepcopy(database)
     risultati = []
     if not args.solo_revisioni:
-        for controlla in (controlla_regione, controlla_camera, controlla_gal, controlla_fonti_aggiuntive):
-            risultati.extend(controlla())
+        from concurrent.futures import ThreadPoolExecutor
+
+        controlli = (controlla_regione, controlla_camera, controlla_gal, controlla_fonti_aggiuntive)
+        with ThreadPoolExecutor(max_workers=len(controlli)) as executor:
+            verifiche = [executor.submit(controlla) for controlla in controlli]
+            for verifica in verifiche:
+                risultati.extend(verifica.result())
     conteggi = aggiorna_database(database, risultati)
     applica_revisioni(database, revisioni)
     valida_database(database)
