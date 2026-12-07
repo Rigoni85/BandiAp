@@ -63,10 +63,10 @@ def testo_pdf(dati):
     if not dati.startswith(b"%PDF-"):
         raise ValueError("Documento PDF non valido")
     processo = subprocess.run(
-        ["pdftotext", "-f", "1", "-l", "15", "-layout", "-", "-"],
+        ["pdftotext", "-f", "1", "-l", "60", "-layout", "-", "-"],
         input=dati, capture_output=True, timeout=10, check=True,
     )
-    return " ".join(processo.stdout[:120_000].decode("utf-8", errors="replace").split())
+    return " ".join(processo.stdout[:400_000].decode("utf-8", errors="replace").split())
 
 
 def allegato_bando(pagina, base, pulisci):
@@ -84,5 +84,5 @@ def allegato_bando(pagina, base, pulisci):
                 return estratto, url
         except (OSError, ValueError, subprocess.SubprocessError) as errore:
             print(f"PDF da verificare {url}: {errore}")
-        break
+        continue
     return "", ""
