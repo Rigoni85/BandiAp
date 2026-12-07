@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import aggiorna_bandi as motore
-from fonti_ufficiali import testo_pdf, url_ufficiale
+from fonti_ufficiali import allegato_bando, testo_pdf, url_ufficiale
 
 URL = motore.REGIONE_URL + "?idb=123"
 ENTE = "Regione Marche"
@@ -50,6 +50,18 @@ class CatalogoTest(unittest.TestCase):
     def test_pdf_con_scadenza(self):
         risultato = self.avviso("", pdf="Scadenza per la presentazione delle domande: 20/12/2026")
         self.assertEqual(risultato["bando"]["scadenza"], "2026-12-20")
+
+    def test_pdf_alternativo_quando_il_primo_allegato_non_e_leggibile(self):
+        pagina = '<a href="/primo.pdf">Bando</a><a href="/secondo.pdf">Avviso</a>'
+        with patch("fonti_ufficiali.scarica_risorsa", side_effect=[b"HTML", b"%PDF-"]), \
+                patch("fonti_ufficiali.subprocess.run") as processo:
+            processo.return_value.stdout = b"Scadenza: 20/12/2026"
+            estratto, url = allegato_bando(pagina, URL, str.strip)
+
+        self.assertEqual(estratto, "Scadenza: 20/12/2026")
+        self.assertTrue(url.endswith("/secondo.pdf"))
+        comando = processo.call_args.args[0]
+        self.assertEqual(comando[comando.index("-l") + 1], "60")
 
     def test_catalogo_storico_con_gal_fuori_territorio(self):
         record = self.avviso("Scadenza: 30/12/2026")["bando"]
